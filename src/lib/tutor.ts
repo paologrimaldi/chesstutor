@@ -156,18 +156,18 @@ export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts, stu
   const frames = draft.frames.map((f, i) => {
     const where = (e: string) => `Frame ${i + 1}: ${e}`;
     if (words(f.caption) > 36) errors.push(where("the caption is too long. Use at most 30 words."));
-    errors.push(...[...checkText(f.caption, fens, { maxMoves: 1 }), ...history(f, f.caption)].map(where));
+    errors.push(...[...checkText(f.caption, fens, { maxMoves: 1, side: facts.side }), ...history(f, f.caption)].map(where));
     return picture(f, f.caption, MAX_DEPTH, where);
   });
   const insights = draft.insights.map((n, i) => {
     const where = (e: string) => `Insight ${i + 1}: ${e}`;
     if (words(n.text) > 95) errors.push(where("the text is too long. Use at most 80 words."));
     if (words(n.title) > 11) errors.push(where("the title is too long. Use at most 8 words."));
-    errors.push(...checkText(`${n.title}\n${n.text}`, fens, { maxMoves: 3 }).map(where));
+    errors.push(...checkText(`${n.title}\n${n.text}`, fens, { maxMoves: 3, side: facts.side }).map(where));
     if (n.about !== "habit") errors.push(...history(n, `${n.title}\n${n.text}`).map(where));
     return { about: n.about, title: n.title, text: n.text, frame: picture(n, n.title, MAX_PLAN_DEPTH, where) };
   });
-  errors.push(...checkText(draft.idea, fens, { maxMoves: 1 }), ...checkText([draft.hint, draft.question].join("\n"), fens, { maxMoves: 3 }));
+  errors.push(...checkText(draft.idea, fens, { maxMoves: 1, side: facts.side }), ...checkText([draft.hint, draft.question].join("\n"), fens, { maxMoves: 3 }));
   if (/\bin (?:the|your|this) game\b|\bgame line\b/i.test(draft.question)) errors.push(...checkHistory(draft.question));
   if (words(draft.rule) > 24) errors.push("The rule is too long to remember. Use one sentence of at most 20 words.");
   if (/\b[a-h][1-8]\b/.test(draft.rule)) errors.push("The rule must not name squares or moves.");
@@ -211,11 +211,18 @@ export async function askChecked<S, T>(purpose: string, prompt: string, schema: 
   throw new TutorError("The tutor could not write an explanation that passed the move checker. Try again.");
 }
 
+/** Tells the tutor when the opponent let the player off, so that the refutation is not taught as what happened. */
+export function secondChance(facts: MomentFacts, game: Pick<Game, "graph">, happened: string[]): string {
+  const [after, next] = [game.graph?.[facts.ply], game.graph?.[facts.ply + 1]];
+  if (after === undefined || next === undefined || !happened[1] || next - after < 10) return "";
+  return `THE OPPONENT MISSED IT: the reply ${happened[1]} gave much of the advantage back, so the refutation was never played. ${next >= 50 ? "The player was fine again after that." : "The player was still worse, but less so."} Say this once.`;
+}
+
 export async function explain(moment: Moment, game: Game): Promise<Explanation> {
   const [study, about] = await Promise.all([studied(moment), background(moment, game)]);
   const facts = deepen(moment.facts, study);
   const happened = reality(moment.facts, game.pgn);
-  const prompt = [describeFacts(facts, playerOf(game)), describeStudy(facts, study, happened), about, EXPLAIN_TASK].filter(Boolean).join("\n\n");
+  const prompt = [describeFacts(facts, playerOf(game)), describeStudy(facts, study, happened), secondChance(moment.facts, game, happened), about, EXPLAIN_TASK].filter(Boolean).join("\n\n");
   const explanation = await askChecked("explain", prompt, EXPLAIN_SCHEMA, Draft, (draft) => {
     const r = checkDraft(draft, facts, study, happened);
     return "explanation" in r ? { ok: r.explanation } : r;
@@ -356,7 +363,7 @@ export async function chat(moment: Moment, game: Game, question: string, shownPa
     const { reply, show, path } = parsed.data;
     const target = show ? play(facts.fenBefore, path) : null;
     const fens = [...positionsOf(facts, study, show && target ? [...explored, path] : explored), ...knownPositions(moment.facts)];
-    const errors = checkText(reply, fens, { maxMoves: 5 });
+    const errors = checkText(reply, fens, { maxMoves: 5, side: facts.side });
     if (show && !target) errors.push("path contains an illegal move.");
     if (target) errors.push(...checkDrawing(parsed.data, target.fen, fens));
     fresh.push({ role: "assistant", content: message.content });

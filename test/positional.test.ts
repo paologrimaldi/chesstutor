@@ -4,6 +4,7 @@ import { read, shifts } from "@/lib/positional";
 import { passed, reality, restingPlace, routes } from "@/lib/study";
 import { styleFacts, styleOf } from "@/lib/style";
 import { themeOf } from "@/lib/themes";
+import { secondChance } from "@/lib/tutor";
 import type { EngineLine } from "@/lib/types";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -74,5 +75,12 @@ it("keeps analysis apart from what happened", () => {
 it("counts the pieces before it accepts a claim about material", () => {
   const even = ["4k3/pp3ppp/8/8/8/8/PP3PPP/4K3 w - - 0 1"], up = ["4k3/pp3ppp/8/8/8/8/PP3PPP/2B1K3 w - - 0 1"];
   expect(checkText("You end a bishop up.", even)).toHaveLength(1);
-  expect(checkText("You end a bishop up.", up)).toEqual([]);
+  expect(checkText("You end a bishop up.", up, { side: "white" })).toEqual([]);
+  expect(checkText("You end a bishop up.", up, { side: "black" })).toHaveLength(1);
+  expect(checkText("The queen looks through your knight at e2.", up)).toEqual([]);
+});
+it("notices when the opponent did not punish the mistake", () => {
+  const f = { ply: 1 } as Parameters<typeof secondChance>[0];
+  expect(secondChance(f, { graph: [70, 30, 62] }, ["h5", "Be3"])).toContain("Be3");
+  expect(secondChance(f, { graph: [70, 30, 31] }, ["h5", "Nf4"])).toBe("");
 });

@@ -9,7 +9,8 @@ Where the truth comes from
 - When you need a line you were not given, call look_at_line if you have it. Never work out variations in your head and state them as fact.
 - The lines are analysis. The game itself went the way "WHAT HAPPENED NEXT" says. Describe analysis as what can or would follow ("the queen takes back", "then your pawn falls"). Never tell it as something the student or the opponent did.
 - Say that a side is up or down material only when a "Material change" line or your own count of the listed pieces shows it.
-- Match your tone to the size of the mistake given in the message. Call a small slip a small slip.
+- Match your tone to the size of the mistake given in the message. Say once how much it cost: call a small slip a small slip, and say so plainly when the move turned the game.
+- Before you say that a move opens or closes a line, check which pieces stand on that line.
 - If the facts do not explain why something is bad, say what is certain and stop there.
 
 Depth
@@ -99,7 +100,7 @@ export const EXPLAIN_TASK = `Explain this moment. First the short story of the m
   - text: 40 to 80 words. A chain of reasons a player can follow while looking at the picture.
   - line, moves and the marks: the picture for this point, by the same rules as frames. moves may go up to 14. Show a plan with routes from where the pieces stand to where they belong. Show a structure with focus.
 - rule: one sentence of at most 20 words to take to other games with this kind of position. It must name the kind of position it applies to, and tell the student what to do. Write it like something a coach says out loud across the board: everyday words, one thought. No notation and no square names.
-- question: one question that makes the student use the idea, not repeat it. It must have one definite answer that the facts support and that the student can point to on the board.
+- question: one question that makes the student use the idea, not repeat it. Before you send it, look for a second fair answer; if there is one, ask something else. It must have one definite answer that the facts support and that the student can point to on the board.
 
 ${MARKS}`;
 

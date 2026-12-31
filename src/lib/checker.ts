@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { material, play } from "./position";
 import { read, type Reading } from "./positional";
-import type { Arrow, Highlight, MomentFacts, Extras, Path } from "./types";
+import type { Arrow, Extras, Highlight, MomentFacts, Path, Side } from "./types";
 
 // Nothing the tutor writes reaches the player until it has passed through here.
 // We check what a chess board can settle: legal moves, where pieces stand, and claims of mate.
@@ -12,7 +12,7 @@ const PIECES: Record<string, string> = { king: "k", queen: "q", rook: "r", bisho
 // Only claims that mate happens. "Try to find a mate here" is a fair thing to say when there is none.
 const MATE = /\b(?:is|are|gets?|be|been|being|was)\s+(?:check)?mated\b|\b(?:is|it's|forces?|forced|leads? to|ends? (?:in|with)|delivers?|gives?|with|threatens?|allows?)\s+(?:a\s+)?(?:forced\s+)?(?:check)?mate\b|\bmates?\s+in\s+(?:one|two|three|four|five|\d)\b|(?:^|[.!?]\s+)checkmate\b/i;
 const NAME = "(king|queen|rook|bishop|knight|pawn)";
-const ON = new RegExp(`(?:\\b(white|black)(?:['\u2019]s)?\\s+)?\\b${NAME}\\s+(?:is |sits |stands |lands |standing |sitting )?(?:on|at)\\s+([a-h][1-8])\\b`, "gi");
+const ON = new RegExp(`(?:\\b(white|black)(?:['\u2019]s)?\\s+)?\\b${NAME}\\s+(?:(?:is |sits |stands |lands |standing |sitting )?on|(?:is|sits|stands|standing|sitting) at)\\s+([a-h][1-8])\\b`, "gi");
 const AT = new RegExp(`\\b([a-h][1-8])[- ]${NAME}\\b`, "gi");
 
 // Claims about pawns and files that the board settles as well.
@@ -37,7 +37,7 @@ export function knownPositions(facts: MomentFacts, extra: Path[] = []): string[]
   return [...fens];
 }
 
-export function checkText(text: string, fens: string[], opts: { maxMoves?: number } = {}): string[] {
+export function checkText(text: string, fens: string[], opts: { maxMoves?: number; side?: Side } = {}): string[] {
   const errors: string[] = [];
   const boards = fens.map((f) => new Chess(f));
   const legal = new Set(boards.flatMap((b) => b.moves()));
@@ -73,9 +73,12 @@ export function checkText(text: string, fens: string[], opts: { maxMoves?: numbe
     const f = letter.toLowerCase();
     if (!anywhere((r) => r.open.includes(f) || r.halfOpen.w.includes(f) || r.halfOpen.b.includes(f))) errors.push(`"${whole}" is wrong: both sides still have a pawn on that file in every line you were given.`);
   }
-  for (const [whole, piece] of text.matchAll(AHEAD)) {
+  for (const { 0: whole, 1: piece, index } of text.matchAll(AHEAD)) {
     const worth = VALUE[piece.toLowerCase() as keyof typeof VALUE];
-    if (!fens.some((f) => Math.abs(Math.abs(material(f, "white")) - worth) < 1)) errors.push(`"${whole}" is wrong: no position in your lines has that difference in material.`);
+    // "You are a bishop up" also has to have the right side ahead.
+    const you = opts.side && /\byou(?:'re|’re| are| end(?: up)?| stay| come out| would be)[^.,;]{0,12}$/i.test(text.slice(0, index));
+    const sign = /down$/i.test(whole) ? -1 : 1;
+    if (!fens.some((f) => Math.abs((you ? sign * material(f, opts.side!) : Math.abs(material(f, "white"))) - worth) < 1)) errors.push(`"${whole}" is wrong: no position in your lines has that difference in material.`);
   }
   if (MATE.test(text) && !boards.some((b) => b.isCheckmate())) {
     errors.push("You mention mate, but no line you were given ends in checkmate.");
