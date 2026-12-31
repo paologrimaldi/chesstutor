@@ -8,7 +8,9 @@
 | chess.js | BSD-2-Clause | Library |
 | Next.js, React | MIT | Library |
 | PGlite | Apache-2.0 | Library |
-| Opening names from lichess-org/chess-openings | CC0-1.0 | `data/openings` |
+| Opening names from lichess-org/chess-openings | CC0-1.0 | `data/openings/*.tsv` |
+| Move counts from the Lichess game files (database.lichess.org) | CC0-1.0 | `data/openings/stats.json.gz`, counts only |
+| fzstd | MIT | Development tool that unpacks those files |
 | Bricolage Grotesque, Atkinson Hyperlegible | OFL-1.1 | Fonts |
 
 Keep the engines as separate, unmodified programs on the server. Do not send them to the browser, link
