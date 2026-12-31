@@ -4,13 +4,13 @@
 //
 // Meant for the monthly files at database.lichess.org (public domain, CC0). A file is read as a stream and the
 // download stops once enough games are counted. Only counts are kept: no games and no player names.
-import { spawn } from "node:child_process";
 import { createReadStream, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { Readable } from "node:stream";
-import { gzipSync } from "node:zlib";
+import { Readable, Transform } from "node:stream";
+import zlib from "node:zlib";
 import { Chess } from "chess.js";
+import { Decompress } from "fzstd";
 
 const [source, wanted = "1500000"] = process.argv.slice(2);
 if (!source) { console.error("Give the file or address of a Lichess game file."); process.exit(1); }
@@ -34,13 +34,17 @@ async function input() {
   let read = 0;
   raw.on("data", (chunk) => { read += chunk.length; if (read > MAX_BYTES) raw.destroy(); });
   if (!source.endsWith(".zst")) return { text: raw, stop: () => raw.destroy() };
-  const zstd = spawn("zstd", ["-d", "-c"], { stdio: ["pipe", "pipe", "ignore"] });
-  zstd.on("error", () => { console.error("This needs the zstd program (brew install zstd)."); process.exit(1); });
+  // Node's own zstd reader stops after the first part of these many-part files, so use a library that reads them all.
+  const unzip = new Transform({
+    readableHighWaterMark: 1 << 20,
+    transform(chunk, _, done) { try { parts.push(chunk); done(); } catch (e) { done(e); } },
+  });
+  const parts = new Decompress((data) => { if (data.length) unzip.push(Buffer.from(data)); });
   raw.on("error", () => {});
-  zstd.stdin.on("error", () => {});
-  raw.on("close", () => zstd.stdin.end());
-  raw.pipe(zstd.stdin);
-  return { text: zstd.stdout, stop: () => { raw.destroy(); zstd.kill(); } };
+  raw.on("close", () => unzip.end());
+  unzip.on("error", (e) => console.error("Stopped unpacking:", e.message));
+  raw.pipe(unzip);
+  return { text: unzip, stop: () => { raw.destroy(); unzip.destroy(); } };
 }
 
 const root = node();
@@ -113,7 +117,7 @@ for (const [key, moves] of positions) {
   out[key] = Object.fromEntries(kept.map(([san, t]) => [san, [0, 3, 6, 9].map((i) => t.slice(i, i + 3))]));
 }
 const file = path.join(import.meta.dirname, "..", "data", "openings", "stats.json.gz");
-const body = gzipSync(JSON.stringify({ source: path.basename(source), games, positions: out }), { level: 9 });
+const body = zlib.gzipSync(JSON.stringify({ source: path.basename(source), games, positions: out }), { level: 9 });
 writeFileSync(file, body);
 console.log(`Counted ${games} games. Kept ${Object.keys(out).length} positions in ${(body.length / 1e6).toFixed(1)} MB.`);
 process.exit(0);
