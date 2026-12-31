@@ -1,0 +1,197 @@
+"use client";
+import { Chess } from "chess.js";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { post } from "@/lib/client";
+import { moveLabel, play } from "@/lib/position";
+import { autoFrames } from "@/lib/storyboard";
+import { THEMES, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
+import { Board } from "./Board";
+import { FrameControls } from "./Storyboard";
+
+type Item = { moment: Moment; chat: ChatEntry[] };
+type View = { path: Path; arrows: Arrow[]; squares: Highlight[] };
+
+export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; start: string | null }) {
+  const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
+  const item = props.items[current];
+  return (
+    <>
+      <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
+      {item ? (
+        <>
+          <nav className="moments" aria-label="Moments that mattered">
+            {props.items.map((i, n) => (
+              <button key={i.moment.id} aria-pressed={n === current} onClick={() => setCurrent(n)}>
+                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {THEMES[i.moment.facts.theme]}
+              </button>
+            ))}
+          </nav>
+          <MomentPanel key={item.moment.id} {...item} side={props.side} canAsk={props.canAsk} playerId={props.playerId} />
+        </>
+      ) : <p className="empty">No costly mistakes in this game. Every move you made kept your chances within a few percent of the best one.</p>}
+      <SideSwitch gameId={props.gameId} side={props.side} />
+    </>
+  );
+}
+
+function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: number[]; current: number; onPick: (n: number) => void }) {
+  const W = 1000, H = 120;
+  const x = (i: number) => (graph.length < 2 ? 0 : (i / (graph.length - 1)) * W);
+  const y = (v: number) => H - (v / 100) * H;
+  const line = graph.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  return (
+    <figure className="graph">
+      <figcaption>Your chances through the game. Dots mark the moments that mattered.</figcaption>
+      <div className="graph-area">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <polygon points={`0,${H} ${line} ${W},${H}`} className="area" />
+          <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="half" />
+          <polyline points={line} className="line" />
+        </svg>
+        {plies.map((ply, n) => (
+          <button key={ply} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
+            style={{ left: `${(x(ply) / W) * 100}%`, top: `${100 - graph[ply]}%` }} />
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Side; canAsk: boolean; playerId: string }) {
+  const { facts } = moment;
+  const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
+  const [revealed, setRevealed] = useState(false);
+  const [entries, setEntries] = useState(chat);
+  const [busy, setBusy] = useState<"explain" | "chat" | null>(null);
+  const [asked, setAsked] = useState("");
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const hinting = explanation?.mode === "hint_first" && !revealed;
+  const frames = explanation?.frames ?? autoFrames(facts);
+  const startView: View = { path: [], arrows: [], squares: [] };
+  const [frame, setFrame] = useState(0);
+  /** Set while the board shows something other than the picture story. */
+  const [free, setFree] = useState<{ view: View; own: boolean } | null>(null);
+  const view = free?.view ?? (hinting ? startView : frames[frame]);
+  const fen = play(facts.fenBefore, view.path)?.fen ?? facts.fenBefore;
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [entries, busy]);
+  const go = useCallback((i: number) => { setFree(null); setFrame(i); }, []);
+
+  function onMove(from: string, to: string): boolean {
+    // A move for the player also counts as "what I would have played instead", tried from the position before the mistake.
+    for (const [base, path] of [[fen, view.path], [facts.fenBefore, []]] as [string, Path][]) {
+      try {
+        const move = new Chess(base).move({ from, to, promotion: "q" });
+        setFree({ own: true, view: { path: [...path, move.san], arrows: [], squares: [{ square: from, kind: "idea" }, { square: to, kind: "idea" }] } });
+        return true;
+      } catch { /* not legal here */ }
+    }
+    return false;
+  }
+  async function explain() {
+    setBusy("explain");
+    setError("");
+    try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, {})); go(0); } catch (e) { setError((e as Error).message); }
+    setBusy(null);
+  }
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const question = text.trim();
+    if (!question || busy) return;
+    setBusy("chat");
+    setAsked(question);
+    setText("");
+    setError("");
+    try {
+      const { entries: added } = await post<{ entries: ChatEntry[] }>(`/api/moments/${moment.id}/chat`, { question, path: view.path });
+      setEntries((old) => [...old, ...added]);
+      setRevealed(true);
+      const board = added.at(-1)?.board;
+      if (board) setFree({ own: false, view: board });
+    } catch (e) {
+      setError((e as Error).message);
+      setText(question);
+    }
+    setBusy(null);
+    setAsked("");
+  }
+
+  return (
+    <div className="moment">
+      <div className="moment-board">
+        <Board fen={fen} view={side} arrows={view.arrows} squares={view.squares} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
+        {free ? (
+          <div className="frames">
+            <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : "The position the tutor is talking about."}</p>
+            <div className="frame-buttons">
+              {free.own && <button className="quiet" onClick={() => setFree({ own: true, view: { path: view.path.slice(0, -1), arrows: [], squares: [] } })} disabled={!view.path.length}>Undo move</button>}
+              <button onClick={() => setFree(null)}>Back to the pictures</button>
+            </div>
+          </div>
+        ) : hinting ? <p className="caption">{explanation!.hint}</p> : <FrameControls frames={frames} at={frame} onGo={go} />}
+      </div>
+
+      <div className="moment-text">
+        <p className="kind"><a href={`/p/${playerId}/${facts.theme}`}>{THEMES[facts.theme]}</a></p>
+        {!explanation ? (
+          <>
+            <h2>You played {facts.played}</h2>
+            <p>The pictures show the engine’s best line. {canAsk ? "The tutor can explain why it works." : "Add a Claude API key to .env.local and restart the app to have the tutor explain why it works."}</p>
+            {canAsk && <button disabled={busy !== null} onClick={explain}>{busy === "explain" ? "Preparing the pictures…" : "Explain this moment"}</button>}
+          </>
+        ) : hinting ? (
+          <>
+            <h2>What would you play instead of {facts.played}?</h2>
+            <p>Try a move on the board, tell the tutor what you see, or look at the answer.</p>
+            <button onClick={() => { setRevealed(true); go(0); }}>Show me</button>
+          </>
+        ) : (
+          <>
+            <h2>{explanation.idea}</h2>
+            <p className="rule">{explanation.rule}</p>
+            {explanation.question && <p>{explanation.question}</p>}
+          </>
+        )}
+        {canAsk && (
+          <section className="chat" aria-label="Talk about this move">
+            <div className="log" ref={log}>
+              {entries.map((e, i) => (
+                <div key={i} className={`say ${e.role}`}>
+                  <p>{e.text}</p>
+                  {e.role === "tutor" && e.board && <button className="quiet" onClick={() => setFree({ own: false, view: e.board! })}>Show on the board</button>}
+                </div>
+              ))}
+              {busy === "chat" && <><div className="say player"><p>{asked}</p></div><p className="note" role="status">Checking it on the board…</p></>}
+            </div>
+            <form onSubmit={send}>
+              <label>Talk about this move
+                <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Why can’t I just take the pawn?"
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
+              </label>
+              <button disabled={busy !== null || !text.trim()}>Ask</button>
+            </form>
+          </section>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+function SideSwitch({ gameId, side }: { gameId: string; side: Side }) {
+  const router = useRouter();
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const other = side === "white" ? "black" : "white";
+  return (
+    <p className="note side">
+      Reviewed from {side === "white" ? "White" : "Black"}’s side.{" "}
+      <button className="link" disabled={state === "busy"} onClick={async () => {
+        setState("busy");
+        try { await post(`/api/games/${gameId}/side`, { side: other }); router.refresh(); } catch { setState("error"); }
+      }}>I played {other === "white" ? "White" : "Black"}</button>
+      {state === "error" && " That did not work. Try again."}
+    </p>
+  );
+}

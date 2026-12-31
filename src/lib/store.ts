@@ -1,0 +1,143 @@
+import { randomBytes } from "node:crypto";
+import { getDb } from "./db";
+import type { NewGame } from "./importers";
+import type { ChatEntry, Explanation, Game, Moment, MomentFacts, PatternNote, Player, Side, Theme } from "./types";
+
+const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
+const q = async (sql: string, params: unknown[] = []) => (await getDb()).query(sql, params);
+
+const toGame = (r: any): Game => ({
+  id: r.id, playerId: r.player_id, source: r.source, white: r.white, black: r.black, whiteElo: r.white_elo, blackElo: r.black_elo,
+  result: r.result, playedAt: iso(r.played_at), speed: r.speed, opening: r.opening, pgn: r.pgn, side: r.side, graph: r.graph,
+});
+const toMoment = (r: any): Moment => ({ id: r.id, gameId: r.game_id, facts: r.facts, explanation: r.explanation });
+const toPlayer = (r: any): Player => ({ id: r.id, name: r.name, chesscom: r.chesscom, lichess: r.lichess });
+
+// Players
+
+export async function listPlayers() {
+  const rows = await q(`select p.*, (select count(*)::int from games g where g.player_id = p.id) as games from players p order by created_at`);
+  return rows.map((r) => ({ ...toPlayer(r), games: r.games as number }));
+}
+export async function getPlayer(id: string): Promise<Player | null> {
+  const [r] = await q(`select * from players where id = $1`, [id]);
+  return r ? toPlayer(r) : null;
+}
+/** Finds the player who already uses one of these usernames, or creates one. Fills in a missing username. */
+export async function upsertPlayer(p: { name: string; chesscom: string | null; lichess: string | null }): Promise<Player> {
+  const [found] = await q(
+    `select * from players where ($1::text is not null and lower(chesscom) = lower($1)) or ($2::text is not null and lower(lichess) = lower($2)) order by created_at limit 1`,
+    [p.chesscom, p.lichess]);
+  if (found) {
+    const [r] = await q(`update players set chesscom = coalesce(chesscom, $2), lichess = coalesce(lichess, $3) where id = $1 returning *`, [found.id, p.chesscom, p.lichess]);
+    return toPlayer(r);
+  }
+  const [r] = await q(`insert into players (id, name, chesscom, lichess) values ($1,$2,$3,$4) returning *`,
+    [randomBytes(8).toString("hex"), p.name, p.chesscom, p.lichess]);
+  return toPlayer(r);
+}
+
+// Games
+
+export async function addGames(playerId: string, games: NewGame[]): Promise<number> {
+  let added = 0;
+  for (const x of games) {
+    const rows = await q(
+      `insert into games (id, player_id, source, white, black, white_elo, black_elo, result, played_at, speed, opening, pgn, side)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict (id) do nothing returning id`,
+      [`${playerId}-${x.id}`, playerId, x.source, x.white, x.black, x.whiteElo, x.blackElo, x.result, x.playedAt, x.speed, x.opening, x.pgn, x.side]);
+    added += rows.length;
+  }
+  return added;
+}
+export async function listGames(playerId: string) {
+  const rows = await q(
+    `select g.*, (select count(*)::int from moments m where m.game_id = g.id) as moments
+     from games g where player_id = $1 order by played_at desc nulls last, created_at desc`, [playerId]);
+  return rows.map((r) => ({ ...toGame(r), moments: r.moments as number, failed: r.failed as boolean }));
+}
+export async function getGame(id: string): Promise<Game | null> {
+  const [r] = await q(`select * from games where id = $1`, [id]);
+  return r ? toGame(r) : null;
+}
+export async function nextUnscanned(playerId: string): Promise<Game | null> {
+  const [r] = await q(`select * from games where player_id = $1 and graph is null and not failed order by played_at desc nulls last, created_at desc limit 1`, [playerId]);
+  return r ? toGame(r) : null;
+}
+export async function scanCounts(playerId: string): Promise<{ done: number; total: number }> {
+  const [r] = await q(`select count(*)::int as total, (count(*) filter (where graph is not null or failed))::int as done from games where player_id = $1`, [playerId]);
+  return { done: r.done, total: r.total };
+}
+export async function markFailed(id: string) {
+  await q(`update games set failed = true where id = $1`, [id]);
+}
+export async function setSide(id: string, side: Side) {
+  await q(`delete from moments where game_id = $1`, [id]);
+  await q(`update games set side = $2, graph = null, failed = false where id = $1`, [id, side]);
+}
+export async function saveAnalysis(gameId: string, graph: number[], facts: MomentFacts[]) {
+  await q(`delete from moments where game_id = $1`, [gameId]);
+  for (const f of facts) {
+    await q(`insert into moments (id, game_id, ply, theme, facts) values ($1,$2,$3,$4,$5)`, [`${gameId}-${f.ply}`, gameId, f.ply, f.theme, JSON.stringify(f)]);
+  }
+  await q(`update games set graph = $2 where id = $1`, [gameId, JSON.stringify(graph)]);
+}
+/** Newest known rating of this player on a site. */
+export async function latestRating(playerId: string, source: "chesscom" | "lichess"): Promise<number | null> {
+  const elo = `case when side = 'white' then white_elo else black_elo end`;
+  const [r] = await q(`select ${elo} as elo from games where player_id = $1 and source = $2 and (${elo}) is not null order by played_at desc nulls last limit 1`, [playerId, source]);
+  return r?.elo ?? null;
+}
+
+// Moments
+
+export async function listMoments(gameId: string): Promise<Moment[]> {
+  return (await q(`select * from moments where game_id = $1 order by ply`, [gameId])).map(toMoment);
+}
+export async function playerMoments(playerId: string): Promise<Moment[]> {
+  return (await q(`select m.* from moments m join games g on g.id = m.game_id where g.player_id = $1 order by g.played_at desc nulls last, m.ply`, [playerId])).map(toMoment);
+}
+export async function getMoment(id: string): Promise<Moment | null> {
+  const [r] = await q(`select * from moments where id = $1`, [id]);
+  return r ? toMoment(r) : null;
+}
+export async function saveExplanation(id: string, explanation: Explanation) {
+  await q(`update moments set explanation = $2 where id = $1`, [id, JSON.stringify(explanation)]);
+}
+/** How often a theme has come up in this player's other games. */
+export async function themeCount(playerId: string, theme: Theme, exceptGame: string): Promise<number> {
+  const [r] = await q(`select count(*)::int as n from moments m join games g on g.id = m.game_id where g.player_id = $1 and m.theme = $2 and g.id <> $3`, [playerId, theme, exceptGame]);
+  return r.n;
+}
+
+// Notes and chat
+
+export async function getNote(playerId: string, theme: Theme): Promise<PatternNote | null> {
+  const [r] = await q(`select note from notes where player_id = $1 and theme = $2`, [playerId, theme]);
+  return r?.note ?? null;
+}
+export async function saveNote(playerId: string, theme: Theme, note: PatternNote) {
+  await q(`insert into notes (player_id, theme, note) values ($1,$2,$3) on conflict (player_id, theme) do update set note = excluded.note`, [playerId, theme, JSON.stringify(note)]);
+}
+export type ApiTurn = { role: "user" | "assistant"; content: any };
+export async function getChat(momentId: string): Promise<{ entries: ChatEntry[]; api: ApiTurn[] }> {
+  const rows = await q(`select entries, api from chat where moment_id = $1 order by id`, [momentId]);
+  return { entries: rows.flatMap((r) => r.entries), api: rows.flatMap((r) => r.api) };
+}
+export async function appendChat(momentId: string, entries: ChatEntry[], api: ApiTurn[]) {
+  await q(`insert into chat (moment_id, entries, api) values ($1,$2,$3)`, [momentId, JSON.stringify(entries), JSON.stringify(api)]);
+}
+
+// Spending
+
+export async function addUsage(u: { model: string; purpose: string; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number }) {
+  await q(`insert into usage (model, purpose, input, output, cache_read, cache_write, cost_usd) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [u.model, u.purpose, u.input, u.output, u.cacheRead, u.cacheWrite, u.cost]);
+}
+export async function spentThisMonth(): Promise<number> {
+  const [r] = await q(`select coalesce(sum(cost_usd), 0)::float8 as total from usage where at >= date_trunc('month', now())`);
+  return r.total;
+}
+export async function retryFailed(playerId: string) {
+  await q(`update games set failed = false where player_id = $1`, [playerId]);
+}

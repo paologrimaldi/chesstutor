@@ -1,0 +1,103 @@
+export type Side = "white" | "black";
+
+export const THEMES = {
+  hanging_piece: "Leaving pieces unguarded",
+  free_piece: "Free pieces you did not take",
+  allowed_fork: "Walking into forks",
+  missed_fork: "Forks you could have played",
+  overlooked_tactic: "Tactics you did not see coming",
+  missed_tactic: "Tactics you could have played",
+  allowed_mate: "Overlooked checkmate threats",
+  missed_mate: "Checkmates you missed",
+  losing_capture: "Captures that lose material",
+  king_safety: "A king left in the open",
+  development: "Slow starts",
+  endgame: "Endgame slips",
+  passive_plan: "Pieces without a job",
+} as const;
+export type Theme = keyof typeof THEMES;
+export const isTheme = (v: string): v is Theme => Object.hasOwn(THEMES, v);
+
+export type Phase = "opening" | "middlegame" | "endgame";
+export type Mark = "good" | "danger" | "idea";
+
+/** A position in a moment is always "the position before the move" plus a list of moves (SAN). */
+export type Path = string[];
+export type Arrow = { from: string; to: string; kind: Mark };
+export type Highlight = { square: string; kind: Mark };
+/** One picture in a visual explanation: a position, what to look at, and a short caption. */
+export type Frame = { path: Path; arrows: Arrow[]; squares: Highlight[]; caption: string };
+
+export type EngineLine = {
+  moves: string[];
+  /** Score from the reviewed player's point of view. */
+  cp: number | null;
+  mate: number | null;
+  win: number;
+};
+
+export type HumanMove = { san: string; chance: number | null };
+
+export type MomentFacts = {
+  ply: number;
+  side: Side;
+  fenBefore: string;
+  previousMove: string | null;
+  played: string;
+  winBefore: number;
+  winAfter: number;
+  better: EngineLine[];
+  /** What follows after the played move, starting with the opponent's reply. */
+  refutation: EngineLine;
+  opening: string | null;
+  humanMoves: HumanMove[] | null;
+  theme: Theme;
+  phase: Phase;
+  /** Seconds left after the move, and the starting time, when the game recorded them. */
+  clock: { left: number; start: number } | null;
+};
+
+export type Explanation = {
+  mode: "hint_first" | "direct";
+  hint: string;
+  idea: string;
+  frames: Frame[];
+  rule: string;
+  question: string;
+};
+
+/** What the tutor says about one player's recurring mistake. */
+export type PatternNote = { insight: string; trigger: string; habit: string; question: string; basedOn: number };
+
+export type Moment = {
+  id: string;
+  gameId: string;
+  facts: MomentFacts;
+  explanation: Explanation | null;
+};
+
+export type ChatEntry = {
+  role: "player" | "tutor";
+  text: string;
+  board: { path: Path; arrows: Arrow[]; squares: Highlight[] } | null;
+};
+
+export type Player = { id: string; name: string; chesscom: string | null; lichess: string | null };
+
+export type Game = {
+  id: string;
+  playerId: string;
+  source: "chesscom" | "lichess" | "pgn";
+  white: string;
+  black: string;
+  whiteElo: number | null;
+  blackElo: number | null;
+  result: string;
+  playedAt: string | null;
+  speed: string | null;
+  opening: string | null;
+  pgn: string;
+  side: Side;
+  /** Chance of winning for the reviewed player after each half-move, 0 to 100. */
+  graph: number[] | null;
+};
