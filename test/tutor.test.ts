@@ -5,8 +5,8 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { stopEngines } from "@/lib/engine";
 import { addGames, getChat, getGame, getMoment, saveAnalysis, spentThisMonth, upsertPlayer } from "@/lib/store";
-import { checkCastling } from "@/lib/style";
-import { chat, checkAnswer, explain } from "@/lib/tutor";
+import { checkHabits } from "@/lib/style";
+import { casesOf, chat, checkAnswer, explain } from "@/lib/tutor";
 import type { Game, Moment } from "@/lib/types";
 
 // A stand-in for the Claude API that replays scripted answers. It tests our side of the conversation:
@@ -135,8 +135,19 @@ it("tests the answer to its question with Stockfish", async () => {
   expect(await checkAnswer("Which pawn has no guard?", { moves: [], kind: "not_a_move" }, facts)).toEqual([]);
 }, 60_000);
 
-it("rejects a castling habit the games do not show", () => {
-  const castles = { short: 20, long: 5, never: 3 };
-  expect(checkCastling("Then castle long, which you already do often.", castles)).toHaveLength(1);
-  expect(checkCastling("You usually castle short. Castle long only when the centre is closed.", castles)).toEqual([]);
+it("rejects habits the games do not show", () => {
+  const castles = { castles: { short: 20, long: 5, never: 3 }, trades: { all: 200, started: 102 } };
+  expect(checkHabits("Then castle long, which you already do often.", castles)).toHaveLength(1);
+  expect(checkHabits("You usually castle short. Castle long only when the centre is closed.", castles)).toEqual([]);
+  expect(checkHabits("You start many trades, so look first.", castles)).toHaveLength(1);
+  expect(checkHabits("You start many trades, so look first.", { ...castles, trades: { all: 200, started: 140 } })).toEqual([]);
+});
+
+it("lists every case of a mistake, and says which ones cross the middle", () => {
+  const at = (id: string, ply: number, fenBefore: string, played: string, reply: string, better: string) => ({ ...moment, id, facts: { ...moment.facts, ply, side: "white" as const, fenBefore, played, refutation: { ...moment.facts.refutation, moves: [reply] }, better: [{ ...moment.facts.better[0], moves: [better] }] } });
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const text = casesOf([at("a", 0, start, "Nc3", "d5", "e4"), at("b", 40, moment.facts.fenBefore, "Nc7", "Qxc7", "Ne7+")]);
+  expect(text).toMatch(/1\. Nc3 .*own half.*d5.*e4/);
+  expect(text).toMatch(/21\. Nc7 .*across the middle/);
+  expect(text).toMatch(/1 of the 2 cross the middle/);
 });
