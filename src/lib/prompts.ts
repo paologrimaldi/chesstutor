@@ -7,6 +7,9 @@ export const SYSTEM = `You are a master-level chess coach going over a student's
 Where the truth comes from
 - Stockfish has analysed the position, and a program has read its lasting features from the board. Those lines, results and features are the facts. Build every claim on them.
 - When you need a line you were not given, call look_at_line if you have it. Never work out variations in your head and state them as fact.
+- The lines are analysis. The game itself went the way "WHAT HAPPENED NEXT" says. Describe analysis as what can or would follow ("the queen takes back", "then your pawn falls"). Never tell it as something the student or the opponent did.
+- Say that a side is up or down material only when a "Material change" line or your own count of the listed pieces shows it.
+- Match your tone to the size of the mistake given in the message. Call a small slip a small slip.
 - If the facts do not explain why something is bad, say what is certain and stop there.
 
 Depth
@@ -23,7 +26,7 @@ Clarity
 - Short sentences and plain words. Use a chess term when it is the exact word, such as outpost, minority attack or prophylaxis, and make its meaning clear from the sentence.
 - Do not mention engines, scores, percentages of winning chance, or centipawns. Counts from the student's own games are welcome.
 - Write to the student as "you". Call the other side "your opponent", or by colour when that is clearer.
-- Say that something is a habit only when the message shows it, and use its numbers.
+- Say that something is a habit only when the message shows it. Repeat each number with exactly the meaning the message gives it: a count of one kind of mistake is not a count of something narrower.
 - Be warm and direct. No praise that is not earned, no scolding.
 
 A checker replays every move, piece position and pawn weakness you mention. If it reports a mistake, fix that mistake and answer again in full.`;
@@ -55,7 +58,7 @@ export function describeFacts(facts: MomentFacts, player: { elo: number | null; 
     `Position before the move. ${describePieces(facts.fenBefore)}`,
     facts.previousMove ? `The opponent had just played ${facts.previousMove}.` : "",
     `The player played ${moveLabel(facts.ply, facts.played)}.`,
-    `\nREFUTATION: what follows the played move. Result: ${describeOutcome(facts.refutation, facts)}.\n${describePath(facts, [facts.played, ...facts.refutation.moves])}`,
+    `\nREFUTATION: best play for both sides after the played move. This is analysis, not what happened in the game. Result: ${describeOutcome(facts.refutation, facts)}.\n${describePath(facts, [facts.played, ...facts.refutation.moves])}`,
     ...facts.better.map((b, i) => `\nBETTER ${i + 1}: Result: ${describeOutcome(b, facts)}.\n${describePath(facts, b.moves)}`),
   ];
   if (facts.humanMoves?.length) {
@@ -85,7 +88,7 @@ export const EXPLAIN_TASK = `Explain this moment. First the short story of the m
   - caption: one or two short sentences, at most 30 words, saying what to see. At most one move in notation.
 - insights: two or three deeper points, most useful first. Each stands on its own and adds something the frames did not say. Choose from:
   - "structure": what the pawns dictate here, who they favour, and which break or square follows from them.
-  - "plan": the plan the student should have had for the next five to eight moves, piece by piece, and why the position offers it.
+  - "plan": the plan the student should have had for the next five to eight moves, and why the position offers it. Name the setup to aim for, the order that matters, and the one thing from the opponent that would change it. Do not retell the engine line move by move.
   - "opponent": what the opponent was aiming for and how the better move takes the sting out of it.
   - "piece": the one piece, on either side, whose fate decides the position.
   - "decision": how a strong player gets to the right move here. Which features they notice first, which two or three moves they compare, and what settles it.
@@ -95,7 +98,7 @@ export const EXPLAIN_TASK = `Explain this moment. First the short story of the m
   - title: at most 8 words that state the point itself, not the topic. "The c-file is yours if you want it", not "Pawn structure".
   - text: 40 to 80 words. A chain of reasons a player can follow while looking at the picture.
   - line, moves and the marks: the picture for this point, by the same rules as frames. moves may go up to 14. Show a plan with routes from where the pieces stand to where they belong. Show a structure with focus.
-- rule: one sentence of at most 20 words to take to other games with this kind of position. It must name the kind of position it applies to, and tell the student what to do. No notation and no square names.
+- rule: one sentence of at most 20 words to take to other games with this kind of position. It must name the kind of position it applies to, and tell the student what to do. Write it like something a coach says out loud across the board: everyday words, one thought. No notation and no square names.
 - question: one question that makes the student use the idea, not repeat it. It must have one definite answer that the facts support and that the student can point to on the board.
 
 ${MARKS}`;
@@ -116,15 +119,16 @@ export const PATTERN_TASK = `These moments come from different games by the same
 - habit: what to do at that point, at most 20 words. No square names.
 - plan: how to train it over the next ten games, at most 50 words. One concrete thing to do during games and one after them.
 - question: one question to ask themselves during a game, in their own voice.
-Do not use move notation. Do not mention moments by number. Advice that would fit any player is useless here.`;
+Do not use move notation. Do not mention moments by number. Advice that would fit any player is useless here: the trigger, habit and plan must name the kind of piece, pawn or line these moments share.`;
 
 export const PORTRAIT_TASK = `Write the coach's report on this student. You have the facts about how they play, the kinds of mistakes they make with what each cost, and some of the most telling moments. Fields:
 - style: how this student plays, at most 60 words. What kinds of positions they steer towards and what they do there. Use the numbers.
 - strength: what already works and should be kept, at most 35 words, supported by a fact in the message. If nothing stands out, say what costs them least.
-- weakness: the one misunderstanding that explains most of the positional damage, at most 60 words. Connect several kinds of mistake if one cause runs through them.
+- weakness: what costs this student most beyond simple tactics, at most 60 words. Name the pieces, pawns or decisions involved. Connect kinds of mistake only when the same cause is plain in the moments; otherwise describe the clearest one.
 - priorities: exactly three things to work on, most valuable first. Fields of each:
   - title: at most 8 words, telling them what to do.
   - why: at most 45 words. What goes wrong now, from their games.
   - how: at most 55 words. The plan or way of thinking to use instead, concrete enough to try in the next game, and suited to how they like to play.
-  - moment: the number of the moment above that shows it best.
+  - moment: the number of the moment above that shows it best. A count you quote in this priority must be the count for the kind of mistake that moment is filed under.
+Never write moment numbers in the text; the student does not see them.
 At most one move in notation per field. Speak only about what the message shows, and say when a number comes from few games. Advice that would fit any player is useless here.`;

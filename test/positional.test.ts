@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { checkText } from "@/lib/checker";
+import { checkHistory, checkText } from "@/lib/checker";
 import { read, shifts } from "@/lib/positional";
-import { passed, restingPlace, routes } from "@/lib/study";
+import { passed, reality, restingPlace, routes } from "@/lib/study";
 import { styleFacts, styleOf } from "@/lib/style";
 import { themeOf } from "@/lib/themes";
 import type { EngineLine } from "@/lib/types";
@@ -63,4 +63,16 @@ it("names positional mistakes by what the moves show", () => {
 });
 it("says nothing about style from a handful of games", () => {
   expect(styleFacts(styleOf([{ pgn: "1. e4 e5 *", side: "white", graph: [50, 50], result: "*" }]))).toEqual([]);
+});
+it("keeps analysis apart from what happened", () => {
+  for (const t of ["In the game, the queen trade cost you a pawn.", "You traded the bishop on g6.", "White took the knight."]) expect(checkHistory(t)).toHaveLength(1);
+  for (const t of ["The queen takes back and hits the rook.", "It appears in 7 other moments in your games.", "Your king has not castled."]) expect(checkHistory(t)).toEqual([]);
+  const f = { ply: 2, played: "Nf3" } as Parameters<typeof reality>[0];
+  expect(reality(f, "1. e4 e5 2. Nf3 Nc6 3. Bb5 *")).toEqual(["Nf3", "Nc6", "Bb5"]);
+  expect(reality(f, "")).toEqual([]);
+});
+it("counts the pieces before it accepts a claim about material", () => {
+  const even = ["4k3/pp3ppp/8/8/8/8/PP3PPP/4K3 w - - 0 1"], up = ["4k3/pp3ppp/8/8/8/8/PP3PPP/2B1K3 w - - 0 1"];
+  expect(checkText("You end a bishop up.", even)).toHaveLength(1);
+  expect(checkText("You end a bishop up.", up)).toEqual([]);
 });

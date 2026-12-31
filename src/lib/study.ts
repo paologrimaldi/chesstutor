@@ -86,8 +86,20 @@ export function routes(fen: string, moves: string[], side: "white" | "black"): s
   return trips.map((t) => `${t.piece} ${t.stops.join("-")}${t.taken ? " (then traded or taken)" : ""}`);
 }
 
+/** The moves really played from this moment on, starting with the played one. Empty while a game is still going on. */
+export function reality(facts: MomentFacts, pgn: string): string[] {
+  try {
+    const board = new Chess();
+    board.loadPgn(pgn);
+    const moves = board.history().slice(facts.ply, facts.ply + 9);
+    return moves[0] === facts.played ? moves : [];
+  } catch { return []; }
+}
+
+const sizeOf = (f: MomentFacts) => { const d = f.winBefore - f.winAfter; return d >= 30 ? "severe: it changed who should win" : d >= 16 ? "serious" : "small: the game was still open afterwards"; };
+
 /** The positional evidence in words, for the tutor. `facts` must already be deepened. */
-export function describeStudy(facts: MomentFacts, s: Study): string {
+export function describeStudy(facts: MomentFacts, s: Study, happened: string[] = []): string {
   const them = facts.side === "white" ? "black" : "white";
   const best = restingPlace(facts.fenBefore, s.best.moves), worse = restingPlace(facts.fenBefore, s.played.moves);
   const change = shifts(worse.fen, best.fen, facts.side);
@@ -97,7 +109,9 @@ export function describeStudy(facts: MomentFacts, s: Study): string {
   const book = named ?? later;
   const out = [
     book ? `KNOWN STRUCTURE ${named ? "on the board" : "that the best line leads to"}: ${book.name}. ${book.what}\n${(["white", "black"] as const).map((c) => `  ${sideName(c)} in general: ${book.plans[c].aim} ${book.plans[c].pieces} ${book.plans[c].avoid}`).join("\n")}\nThis is general knowledge. Use what the lines of this position support, and leave out the rest.\n` : "",
-    `FEATURES of the position before the move, read from the board:\n${describeReading(facts.fenBefore)}`,
+    `SIZE OF THE MISTAKE: ${sizeOf(facts)}.`,
+    happened.length > 1 ? `WHAT HAPPENED NEXT in the real game: ${happened.join(" ")}.` : "",
+    `\nFEATURES of the position before the move, read from the board:\n${describeReading(facts.fenBefore)}`,
     `\nFEATURES after the played line (step ${worse.at} of REFUTATION):\n${describeReading(worse.fen)}`,
     `\nFEATURES after the best line (step ${best.at} of BETTER 1):\n${describeReading(best.fen)}`,
     change.length ? `\nWhat changes hands between those two positions: ${change.map((c) => c.text).join("; ")}.` : "",

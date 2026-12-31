@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { play } from "./position";
+import { material, play } from "./position";
 import { read, type Reading } from "./positional";
 import type { Arrow, Highlight, MomentFacts, Extras, Path } from "./types";
 
@@ -18,6 +18,16 @@ const AT = new RegExp(`\\b([a-h][1-8])[- ]${NAME}\\b`, "gi");
 // Claims about pawns and files that the board settles as well.
 const PAWN = /\b(isolated|doubled|backward|passed)\s+(?:[a-h]-?)?pawns?\s+(?:is |are |stands? )?on\s+([a-h][1-8])\b/gi;
 const FILE = /\b(half-open|semi-open|open)\s+([a-h])(?:-|\s)file\b/gi;
+
+const VALUE = { queen: 9, rook: 5, bishop: 3, knight: 3, piece: 3, exchange: 2, pawn: 1 } as const;
+const AHEAD = /\b(?:a|an|one|the)\s+(?:whole |full |clear |extra )?(queen|rook|bishop|knight|piece|exchange|pawn)\s+(?:up|ahead|down)\b/gi;
+const HAPPENED = /\bin (?:the|your|this) (?:actual |real )?game\b|\bgame line\b|\byou (?:traded|took|captured|recaptured|castled|retreated|won|lost)\b|\b(?:white|black|your opponent)(?:'s \w+)? (?:took|captured|recaptured|traded|castled|won)\b/i;
+
+/** Finds analysis told as if it had been played. */
+export function checkHistory(text: string): string[] {
+  const m = HAPPENED.exec(text);
+  return m ? [`"${m[0]}" tells analysis as if it had happened. The game went another way. Say what can or would follow instead.`] : [];
+}
 
 /** Every position the player could be shown for this moment. */
 export function knownPositions(facts: MomentFacts, extra: Path[] = []): string[] {
@@ -62,6 +72,10 @@ export function checkText(text: string, fens: string[], opts: { maxMoves?: numbe
   for (const [whole, , letter] of text.matchAll(FILE)) {
     const f = letter.toLowerCase();
     if (!anywhere((r) => r.open.includes(f) || r.halfOpen.w.includes(f) || r.halfOpen.b.includes(f))) errors.push(`"${whole}" is wrong: both sides still have a pawn on that file in every line you were given.`);
+  }
+  for (const [whole, piece] of text.matchAll(AHEAD)) {
+    const worth = VALUE[piece.toLowerCase() as keyof typeof VALUE];
+    if (!fens.some((f) => Math.abs(Math.abs(material(f, "white")) - worth) < 1)) errors.push(`"${whole}" is wrong: no position in your lines has that difference in material.`);
   }
   if (MATE.test(text) && !boards.some((b) => b.isCheckmate())) {
     errors.push("You mention mate, but no line you were given ends in checkmate.");

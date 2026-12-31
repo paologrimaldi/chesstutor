@@ -163,7 +163,7 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }
           <>
             <h2>You played {facts.played}</h2>
             <p>The pictures show the engine’s best line. {canAsk ? "The tutor can explain why it works." : "Add a Claude API key to .env.local and restart the app to have the tutor explain why it works."}</p>
-            {canAsk && <button disabled={busy !== null} onClick={() => explain()}>{busy === "explain" ? "Studying the position…" : "Explain this moment"}</button>}
+            {canAsk && <button disabled={busy !== null} onClick={() => explain()}>{busy === "explain" ? "Studying the position, up to a minute…" : "Explain this moment"}</button>}
           </>
         ) : hinting ? (
           <>
