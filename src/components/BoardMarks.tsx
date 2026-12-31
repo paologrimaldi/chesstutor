@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
+import { placePins } from "@/lib/pins";
 import type { Arrow, Extras, Highlight, Mark, Route } from "@/lib/types";
 
 // Everything drawn over the board to explain it, on a grid of 800 by 800. The marks appear one after
@@ -9,6 +10,7 @@ type View = "white" | "black";
 type Pt = [number, number];
 const COLOR: Record<Mark, [string, string]> = { good: ["#3fe0a0", "#0b8a5a"], danger: ["#ff7a5c", "#c3200f"], idea: ["#ffe08a", "#e79a00"] };
 const DRAW = 0.45;
+const SQUARES = [..."abcdefgh"].flatMap((f) => [..."12345678"].map((r) => f + r));
 
 /** The centre of a square. */
 export function spot(square: string, view: View): Pt {
@@ -70,6 +72,8 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
   const starts = arrows.map((_, i) => (small ? 0 : 0.15 + i * (DRAW + 0.1)));
   const afterArrows = small ? 0 : 0.15 + arrows.length * (DRAW + 0.1);
   const afterAll = afterArrows + routes.length * 1.2;
+  // Labels would be too small to read on a small board.
+  const pins = small ? [] : placePins(labels, (s) => spot(s, view), SQUARES.filter((s) => pieceAt(s)), [...arrows.map((a) => [a.from, a.to]), ...routes.map((r) => r.stops)].map((l) => l.map((s) => spot(s, view))), [...new Set(lit)]);
   return (
     <div className={small ? "marks still" : "marks"} key={key} aria-hidden="true">
       <svg viewBox="0 0 800 800">
@@ -102,12 +106,16 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
           </g>
         ))}
         {arrows.map((a, i) => <Rod key={a.from + a.to + a.kind} kind={a.kind} delay={starts[i]} points={[spot(a.from, view), spot(a.to, view)]} taken={Boolean(pieceAt(a.to))} />)}
+        {pins.map((p) => (
+          <g key={p.square} className="tie" style={{ animationDelay: `${afterAll}s` }}>
+            <path d={`M${p.from}L${p.to}`} stroke="#1a0800" strokeOpacity=".45" strokeWidth="9" strokeLinecap="round" />
+            <path d={`M${p.from}L${p.to}`} stroke="#fff6df" strokeWidth="4.5" strokeLinecap="round" />
+            <circle cx={p.to[0]} cy={p.to[1]} r="9" fill="#fff6df" stroke="#5a3a16" strokeWidth="3" />
+          </g>
+        ))}
       </svg>
       {routes.map((r, i) => { const code = pieceAt(r.stops[0]); return code && <Traveller key={r.stops.join()} route={r} view={view} code={code} delay={afterArrows + i * 1.2} />; })}
-      {labels.map((l) => {
-        const [x, y] = spot(l.square, view), below = y < 100;
-        return <span key={l.square} className={below ? "pin below" : "pin"} style={{ left: `${x / 8}%`, top: `${(below ? y + 46 : y - 46) / 8}%`, "--shift": `${-(x / 8)}%`, animationDelay: `${afterAll}s` } as React.CSSProperties}>{l.text}</span>;
-      })}
+      {pins.map((p) => <span key={p.square} className="pin" style={{ left: `${(p.x + p.w / 2) / 8}%`, top: `${p.y / 8}%`, animationDelay: `${afterAll}s` }}>{p.text}</span>)}
     </div>
   );
 }
