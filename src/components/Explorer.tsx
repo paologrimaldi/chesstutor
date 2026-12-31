@@ -75,7 +75,7 @@ export function Explorer(p: Props) {
 
   return (
     <div className="split explorer">
-      <div className="moment-board">
+      <div className="storyboard">
         <Board fen={fen} view={view} onMove={move} label={`Position after ${path.join(" ") || "no moves"}`}
           arrows={hover ? [{ from: hover.from, to: hover.to, kind: "idea" }] : []}
           squares={last ? [{ square: last.from, kind: "idea" }, { square: last.to, kind: "idea" }] : []} />
@@ -85,7 +85,7 @@ export function Explorer(p: Props) {
           <button type="button" className="quiet" onClick={() => setView(view === "white" ? "black" : "white")}>Turn the board</button>
         </div>
       </div>
-      <div>
+      <div className="panel">
         <div className="finder">
           <label>Find an opening
             <input type="search" value={query} placeholder="For example Caro-Kann or B12" onChange={(e) => setQuery(e.target.value)} />

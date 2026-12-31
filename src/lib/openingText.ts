@@ -28,7 +28,7 @@ export function pushText(p: NonNullable<OpeningGroup["push"]>): string {
 
 /** How much there is to gain: the biggest step down in these games, times how often they are played, plus what repeated mistakes cost. */
 export const urgency = (g: OpeningGroup): number => {
-  if (!g.course || (g.course.where === "fine" && !g.repeated.length)) return 0;
+  if (!g.course || g.course.where === "fine") return 0;
   const { ten, later } = g.course, won = percent(g) ?? later;
   return g.games * Math.max(0, 50 - ten, ten - later, later - won) / 100 + g.repeated.reduce((n, s) => n + (s.drop / 100) * s.times, 0);
 };

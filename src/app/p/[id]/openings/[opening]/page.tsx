@@ -65,7 +65,7 @@ export default async function PlayerOpening({ params }: { params: Promise<{ id: 
   return (
     <>
       <p className="note"><Link href={`/p/${id}/openings`}>Your openings</Link></p>
-      <div className="opening-head">
+      <div className="opening-head panel">
         <Board small fen={group.fen} view={group.side} label={group.line.join(" ")} />
         <div>
           <h1>{group.name}, with {side}</h1>
@@ -83,7 +83,7 @@ export default async function PlayerOpening({ params }: { params: Promise<{ id: 
         <section>
           <h2>How to play it{guide.name === group.name ? "" : `: ${guide.name}`}</h2>
           <OpeningLesson label="Lesson" chapters={chaptersFor(guide, group.side)} />
-          {more.length > 0 && <p className="note">Some of these games went another way: {more.map((m, i) => <span key={m.slug}>{i ? ", " : ""}<Link href={`/openings/${m.slug}`}>{m.name}</Link></span>)}.</p>}
+          {more.length > 0 && <p className="note lesson-more">Some of these games went another way: {more.map((m, i) => <span key={m.slug}>{i ? ", " : ""}<Link href={`/openings/${m.slug}`}>{m.name}</Link></span>)}.</p>}
         </section>
       ) : structure && (
         <section className="panel">

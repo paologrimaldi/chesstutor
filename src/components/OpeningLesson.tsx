@@ -19,7 +19,7 @@ export function OpeningLesson({ chapters, label }: { chapters: Chapter[]; label:
       )}
       <div className="split" key={c.key}>
         <Storyboard fen={c.fen ?? START} view={c.view} frames={c.frames} />
-        <div>{c.text}</div>
+        <div className="panel">{c.text}</div>
       </div>
     </div>
   );
