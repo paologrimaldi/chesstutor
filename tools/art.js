@@ -16,33 +16,38 @@ const lathe = (pts, seg = 96) => {
 const base = (r) => [[[0, 0], [r, 0]], [[r, 0], [r * 1.03, .05], [r, .13]], [[r * .95, .14], [r * .95, .19]], [[r * .95, .19], [r * .88, .3], [r * .72, .37]], [[r * .74, .38], [r * .74, .43]]];
 const MODELS = {
   p: () => [lathe([...base(.42), [[.3, .43], [.2, .6], [.15, .82]], [[.27, .84], [.29, .88], [.25, .93]], [[.13, .94], [.13, .96]]]), [new THREE.SphereGeometry(.25, 64, 48), [0, 1.14, 0]]],
+  // Each outline is exaggerated a little, so that it reads at a glance: a broad tower, a pointed mitre, a wide crown, a tall cross.
   r: () => {
-    const parts = [lathe([...base(.47), [[.35, .43], [.27, .65], [.26, 1.0]], [[.36, 1.04], [.38, 1.08], [.36, 1.12]], [[.36, 1.12], [.37, 1.22]], [[.37, 1.22], [.24, 1.22]], [[.24, 1.22], [.24, 1.16]], [[.24, 1.16], [0, 1.16]]])];
-    for (let i = 0; i < 6; i++) {
-      const s = new THREE.Shape(); const a = .36;
-      s.absarc(0, 0, .37, -a, a, false); s.absarc(0, 0, .24, a, -a, true);
-      const g = new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2, curveSegments: 12 });
-      g.rotateX(-Math.PI / 2); g.rotateY((i * Math.PI) / 3 + Math.PI / 2);
-      parts.push([g, [0, 1.2, 0]]);
+    const parts = [lathe([...base(.5), [[.4, .43], [.34, .58], [.33, .92]], [[.46, .96], [.49, 1.0], [.48, 1.06]], [[.48, 1.06], [.48, 1.16]], [[.48, 1.16], [.3, 1.16]], [[.3, 1.16], [.3, 1.08]], [[.3, 1.08], [0, 1.08]]])];
+    for (let i = 0; i < 5; i++) {
+      const s = new THREE.Shape(); const a = .4;
+      s.absarc(0, 0, .48, -a, a, false); s.absarc(0, 0, .3, a, -a, true);
+      const g = new THREE.ExtrudeGeometry(s, { depth: .2, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2, curveSegments: 12 });
+      g.rotateX(-Math.PI / 2); g.rotateY((i * Math.PI * 2) / 5 + Math.PI / 2);
+      parts.push([g, [0, 1.14, 0]]);
     }
     return parts;
   },
   b: () => {
-    const parts = [lathe([...base(.45), [[.32, .43], [.2, .68], [.15, 1.0]], [[.28, 1.02], [.3, 1.06], [.26, 1.11]], [[.17, 1.12], [.17, 1.15]], [[.17, 1.15], [.27, 1.32], [.2, 1.55], [.05, 1.72]]]), [new THREE.SphereGeometry(.075, 32, 24), [0, 1.77, 0]]];
-    const slit = new THREE.BoxGeometry(.3, .035, .5); slit.rotateZ(.95);
-    parts.push([slit, [.13, 1.5, .02], "slit"]);
+    const parts = [lathe([...base(.42), [[.27, .43], [.16, .58], [.13, .78]], [[.29, .8], [.31, .84], [.27, .89]], [[.15, .9], [.15, .93]], [[.15, .93], [.32, 1.12], [.27, 1.38], [.05, 1.68]]]), [new THREE.SphereGeometry(.085, 32, 24), [0, 1.73, 0]]];
+    // The cut in the mitre: a thin dark band on its front.
+    const slit = new THREE.BoxGeometry(.34, .05, .12); slit.rotateZ(.95);
+    parts.push([slit, [.1, 1.32, .25], "slit"]);
     return parts;
   },
   q: () => {
-    const parts = [lathe([...base(.49), [[.36, .43], [.23, .75], [.17, 1.25]], [[.32, 1.27], [.34, 1.31], [.3, 1.36]], [[.2, 1.38], [.2, 1.41]], [[.2, 1.41], [.25, 1.6], [.37, 1.8]], [[.37, 1.8], [.3, 1.8]], [[.3, 1.8], [.18, 1.84], [0, 1.9]]]), [new THREE.SphereGeometry(.085, 32, 24), [0, 1.95, 0]]];
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + Math.PI / 2; parts.push([new THREE.SphereGeometry(.068, 24, 18), [Math.cos(a) * .35, 1.83, Math.sin(a) * .35]]); }
+    const parts = [lathe([...base(.5), [[.34, .43], [.2, .66], [.15, .98]], [[.3, 1.0], [.32, 1.04], [.28, 1.09]], [[.17, 1.1], [.17, 1.13]], [[.17, 1.13], [.26, 1.3], [.5, 1.52]], [[.5, 1.52], [.42, 1.53]], [[.42, 1.53], [.2, 1.56], [0, 1.6]]]), [new THREE.SphereGeometry(.09, 32, 24), [0, 1.64, 0]]];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a), z = Math.sin(a), spike = new THREE.ConeGeometry(.215, .5, 24);
+      parts.push([spike, [x * .4, 1.6, z * .4]], [new THREE.SphereGeometry(.095, 24, 18), [x * .41, 1.86, z * .41]]);
+    }
     return parts;
   },
   k: () => {
-    const cross = new THREE.Shape(); const w = .052, W = .14;
-    cross.moveTo(-w * 1.3, 0); cross.lineTo(-w * .8, .12); cross.lineTo(-W, .1); cross.lineTo(-W, .22); cross.lineTo(-w * .8, .2); cross.lineTo(-w * 1.3, .32); cross.lineTo(w * 1.3, .32); cross.lineTo(w * .8, .2); cross.lineTo(W, .22); cross.lineTo(W, .1); cross.lineTo(w * .8, .12); cross.lineTo(w * 1.3, 0);
-    const g = new THREE.ExtrudeGeometry(cross, { depth: .06, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 3 });
-    return [lathe([...base(.5), [[.37, .43], [.25, .75], [.19, 1.28]], [[.34, 1.3], [.36, 1.34], [.32, 1.39]], [[.22, 1.41], [.22, 1.44]], [[.22, 1.44], [.26, 1.62], [.34, 1.8]], [[.34, 1.8], [.35, 1.83], [.31, 1.86]], [[.31, 1.86], [.2, 1.93], [.06, 1.97]], [[.06, 1.97], [0, 1.98]]]), [g.scale(1.35, 1.35, 1.35), [0, 1.94, -.04]]];
+    const w = .085, W = .25, cross = new THREE.Shape();
+    cross.moveTo(-w * 1.3, 0); cross.lineTo(-w * .8, .17); cross.lineTo(-W, .13); cross.lineTo(-W, .36); cross.lineTo(-w * .8, .32); cross.lineTo(-w * 1.4, .52); cross.lineTo(w * 1.4, .52); cross.lineTo(w * .8, .32); cross.lineTo(W, .36); cross.lineTo(W, .13); cross.lineTo(w * .8, .17); cross.lineTo(w * 1.3, 0);
+    const g = new THREE.ExtrudeGeometry(cross, { depth: .1, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 });
+    return [lathe([...base(.52), [[.4, .43], [.29, .66], [.25, .98]], [[.4, 1.0], [.42, 1.04], [.38, 1.09]], [[.26, 1.1], [.26, 1.13]], [[.26, 1.13], [.32, 1.28], [.43, 1.44]], [[.43, 1.44], [.44, 1.48], [.4, 1.51]], [[.4, 1.51], [.26, 1.6], [.08, 1.65]], [[.08, 1.65], [0, 1.66]]]), [g, [0, 1.6, -.05]]];
   },
   n: () => {
     const s = new THREE.Shape();
@@ -66,7 +71,7 @@ function wood(hex, dark) {
 }
 const looks = () => ({
   w: [new THREE.MeshPhysicalMaterial({ map: wood("#f3dcae", "150,95,35"), roughness: .36, clearcoat: .7, clearcoatRoughness: .18 }), new THREE.MeshStandardMaterial({ color: "#7a4a1c", roughness: .8 })],
-  b: [new THREE.MeshPhysicalMaterial({ map: wood("#3a2a26", "0,0,0"), roughness: .3, clearcoat: 1, clearcoatRoughness: .14 }), new THREE.MeshStandardMaterial({ color: "#c79a62", roughness: .5, metalness: .4 })],
+  b: [new THREE.MeshPhysicalMaterial({ map: wood("#46332d", "0,0,0"), roughness: .3, clearcoat: 1, clearcoatRoughness: .14 }), new THREE.MeshStandardMaterial({ color: "#c79a62", roughness: .5, metalness: .4 })],
 });
 export function build(type, look) {
   const g = new THREE.Group();
@@ -89,10 +94,10 @@ window.pieces = () => {
   const key = new THREE.DirectionalLight("#fff0d8", 3.2); key.position.set(-3, 5, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.normalBias = .02; Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 }); scene.add(key);
   const rim = new THREE.DirectionalLight("#cfe4ff", 3.4); rim.position.set(4, 3, -3); scene.add(rim);
   const rim2 = new THREE.DirectionalLight("#ffd9a0", 2.2); rim2.position.set(-4, 2, -3); scene.add(rim2);
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 30); const e = .42; cam.position.set(0, Math.sin(e) * 10, Math.cos(e) * 10); cam.lookAt(0, 0, 0);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 30); const e = .3; cam.position.set(0, Math.sin(e) * 10, Math.cos(e) * 10); cam.lookAt(0, 0, 0);
   const L = looks(), out = {};
   // Seen from above on a small square, real proportions look thin: the tall pieces are made stockier.
-  const tall = { p: .98, r: .96, n: .93, b: .82, q: .76, k: .74 }, fill = { p: .74, r: .8, n: .88, b: .88, q: .9, k: .94 };
+  const tall = { p: .98, r: .98, n: .93, b: .9, q: .86, k: .84 }, fill = { p: .72, r: .78, n: .88, b: .9, q: .9, k: .95 };
   for (const c of ["w", "b"]) for (const t of "prnbqk") {
     const g = build(t, L[c]); g.scale.y = tall[t]; if (t === "n") g.rotation.y = -.22; scene.add(g); g.updateMatrixWorld(true); cam.updateMatrixWorld(true);
     const v = new THREE.Vector3(), inv = cam.matrixWorldInverse; let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
