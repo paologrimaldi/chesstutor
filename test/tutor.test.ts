@@ -82,6 +82,15 @@ it("sends back a rule that is too long to remember", async () => {
   expect(seen[1].messages.at(-1).content).toContain("too long");
 });
 
+it("writes one explanation when it is asked for twice at once, and can write another later", async () => {
+  script = [say(story("The knight lands and hits both.")), say(story("The knight hits both."))];
+  const [a, b] = await Promise.all([explain(moment, game), explain(moment, game)]);
+  expect(a).toEqual(b);
+  expect(seen).toHaveLength(1);
+  await explain(moment, game);
+  expect(seen).toHaveLength(2);
+});
+
 it("gives up rather than show a claim that stays wrong", async () => {
   script = [1, 2, 3].map(() => say(story("The bishop on c4 joins in.")));
   await expect(explain(moment, game)).rejects.toThrow("move checker");

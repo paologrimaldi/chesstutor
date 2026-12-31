@@ -218,7 +218,19 @@ export function secondChance(facts: MomentFacts, game: Pick<Game, "graph">, happ
   return `THE OPPONENT MISSED IT: the reply ${happened[1]} gave much of the advantage back, so the refutation was never played. ${next >= 50 ? "The player was fine again after that." : "The player was still worse, but less so."} Say this once.`;
 }
 
-export async function explain(moment: Moment, game: Game): Promise<Explanation> {
+const g = globalThis as unknown as { __explaining?: Map<string, Promise<Explanation>> };
+const explaining = (g.__explaining ??= new Map());
+
+/** Explains a moment. Asking again while the answer is being written waits for that answer instead of paying for another. */
+export function explain(moment: Moment, game: Game): Promise<Explanation> {
+  const running = explaining.get(moment.id);
+  if (running) return running;
+  const work = write(moment, game).finally(() => explaining.delete(moment.id));
+  explaining.set(moment.id, work);
+  return work;
+}
+
+async function write(moment: Moment, game: Game): Promise<Explanation> {
   const [study, about] = await Promise.all([studied(moment), background(moment, game)]);
   const facts = deepen(moment.facts, study);
   const happened = reality(moment.facts, game.pgn);
