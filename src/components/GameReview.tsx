@@ -158,6 +158,7 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto, 
         {free ? (
           <div className="frames">
             <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : free.insight !== undefined ? explanation?.insights?.[free.insight]?.title : "The position the tutor is talking about."}</p>
+            {free.insight !== undefined && <p className="below">{explanation?.insights?.[free.insight]?.text}</p>}
             <div className="frame-buttons">
               {free.own && <button className="quiet" onClick={() => setFree({ own: true, view: { path: view.path.slice(0, -1), arrows: [], squares: [] } })} disabled={!view.path.length}>Undo move</button>}
               <button onClick={() => setFree(null)}>Back to the pictures</button>
@@ -188,7 +189,7 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto, 
                 <button key={i} type="button" className="insight" aria-pressed={free?.insight === i} onClick={() => {
                   setFree({ own: false, insight: i, view: n.frame });
                   // On a phone the board is above the text: bring it back into sight.
-                  if (stage.current && stage.current.getBoundingClientRect().top < -40) stage.current.scrollIntoView({ behavior: "smooth" });
+                  if (stage.current && stage.current.getBoundingClientRect().top < -40) stage.current.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/art/${TOKEN[n.about]}.webp`} alt="" /><small>{INSIGHTS[n.about]}</small><strong>{n.title}</strong><span>{n.text}</span>

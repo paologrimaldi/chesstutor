@@ -280,6 +280,7 @@ progress { width: 100%; accent-color: var(--brass); }
 .studying p { margin: .7rem 0 0; }
 
 .portrait { border-radius: 28px; padding: 1.6rem; }
+.portrait .error { margin-top: 1rem; }
 .sides { display: grid; gap: 1rem; margin: 1.3rem 0 1.6rem; }
 .sides > div { border-radius: 20px; padding: 1.1rem 1.2rem .3rem; background: var(--glass-2); }
 .sides .keep { box-shadow: var(--rim), inset 0 3px 0 #2fc78c; } .sides .fix { box-shadow: var(--rim), inset 0 3px 0 #ef5a3c; }
@@ -290,3 +291,7 @@ progress { width: 100%; accent-color: var(--brass); }
 .portrait li p { margin: .3rem 0 .4rem; }
 details > summary { cursor: pointer; font-weight: 700; color: var(--action); margin: 1.1rem 0 .7rem; width: fit-content; }
 @media (min-width: 50rem) { .sides { grid-template-columns: 1fr 1fr; } }
+/* Under 60rem the board sits above the text, so the chosen point is told right under the board. */
+.below { max-width: 65ch; margin: 0 0 1rem; padding: .9rem 1.1rem; border-radius: 20px; background: var(--glass-2); box-shadow: var(--rim); }
+@media (min-width: 60rem) { .below { display: none; } }
+@media (max-width: 59.99rem) { .insight[aria-pressed="true"] span { display: none; } }
