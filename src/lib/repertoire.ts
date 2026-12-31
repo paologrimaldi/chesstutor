@@ -19,7 +19,9 @@ const REPEATED_DROP = 5;
 const SINGLE_DROP = 12;
 
 type Step = { san: string; before: string; key: string; after: string; piece: string; from: string };
-type OpeningGame = Pick<Game, "id" | "pgn" | "side" | "result" | "graph" | "white" | "black">;
+type OpeningGame = Pick<Game, "id" | "pgn" | "side" | "result" | "graph" | "white" | "black"> & Partial<Pick<Game, "source">>;
+/** Games against the tutor stay out: moves can be taken back there, so they say little about what the player knows. */
+const real = (games: OpeningGame[]) => games.filter((g) => g.source !== "tutor");
 type Read = { game: OpeningGame; steps: Step[]; points: number | null; name: string };
 
 export type Slip = {
@@ -295,7 +297,7 @@ function findHabits(reads: Read[]): Habit[] {
 }
 
 export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repertoire {
-  const reads: Read[] = games.flatMap((game) => {
+  const reads: Read[] = real(games).flatMap((game) => {
     const steps = openingSteps(game);
     return steps ? [{ game, steps, points: pointsFor(game), name: nameOf(steps) }] : [];
   });
@@ -335,7 +337,7 @@ export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repert
 export function ownMoves(games: OpeningGame[], fen: string): Reply[] {
   const key = positionKey(fen);
   const out = new Map<string, Reply>();
-  for (const game of games) {
+  for (const game of real(games)) {
     const step = openingSteps(game)?.find((s) => s.key === key);
     if (!step) continue;
     const r = out.get(step.san) ?? { san: step.san, games: 0, points: 0, scored: 0 };
