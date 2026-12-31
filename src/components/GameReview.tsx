@@ -199,7 +199,7 @@ function SideSwitch({ gameId, side }: { gameId: string; side: Side }) {
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   const other = side === "white" ? "black" : "white";
   return (
-    <p className="note side">
+    <p className="note whose">
       Reviewed from {side === "white" ? "White" : "Black"}’s side.{" "}
       <button className="link" disabled={state === "busy"} onClick={async () => {
         setState("busy");

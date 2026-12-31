@@ -43,6 +43,18 @@ export async function upsertPlayer(p: { name: string; chesscom: string | null; l
   return toPlayer(r);
 }
 
+/** Adds a username to an existing player. Returns null when it is taken, or the player already has another one there. */
+export async function attachAccount(id: string, a: { chesscom: string | null; lichess: string | null }): Promise<Player | null> {
+  const [r] = await q(
+    `update players p set chesscom = coalesce(p.chesscom, $2), lichess = coalesce(p.lichess, $3) where p.id = $1
+       and ($2::text is null or p.chesscom is null or lower(p.chesscom) = lower($2)) and ($3::text is null or p.lichess is null or lower(p.lichess) = lower($3))
+       and not exists (select 1 from players o where o.id <> p.id and (lower(o.chesscom) = lower($2) or lower(o.lichess) = lower($3))) returning *`, [id, a.chesscom, a.lichess]);
+  return r ? toPlayer(r) : null;
+}
+export async function gamesBySource(playerId: string): Promise<Record<string, number>> {
+  const rows = await q(`select source, count(*)::int as n from games where player_id = $1 group by source`, [playerId]);
+  return Object.fromEntries(rows.map((r) => [r.source, r.n]));
+}
 export async function setSpeeds(id: string, speeds: Speed[]) {
   await q(`update players set speeds = $2 where id = $1`, [id, speeds.join(",")]);
 }
