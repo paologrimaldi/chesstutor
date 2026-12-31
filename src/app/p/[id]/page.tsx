@@ -65,6 +65,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
       ) : <p className="empty">{!counts.total ? <>No games yet. <Link href="/accounts">Connect Chess.com or Lichess, or add a file</Link>.</> : counts.done < counts.total ? "No pattern yet. A mistake counts as a pattern once it shows up three times in at least two games." : <>No mistake came up often enough to call it a pattern. <Link href="/accounts">Add more games</Link> to look further back.</>}</p>}
+      {facts.length > 0 && <PortraitCoach player={id} initial={portrait} facts={facts} canAsk={hasKey()} moments={portrait ? Object.fromEntries(portrait.priorities.flatMap((p) => { const m = byId.get(p.moment); return m ? [[p.moment, { game: m.gameId, label: moveLabel(m.facts.ply, m.facts.played) }]] : []; })) : {}} />}
       {rest.length > 0 && (
         <section>
           <h2>Then these</h2>
@@ -82,7 +83,6 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           </p>
         </section>
       )}
-      {facts.length > 0 && <PortraitCoach player={id} initial={portrait} facts={facts} canAsk={hasKey()} moments={portrait ? Object.fromEntries(portrait.priorities.flatMap((p) => { const m = byId.get(p.moment); return m ? [[p.moment, { game: m.gameId, label: moveLabel(m.facts.ply, m.facts.played) }]] : []; })) : {}} />}
       {notes.length > 0 && <section className="panel"><h2>When it happens</h2><ul className="plain">{notes.map((n) => <li key={n}>{n}</li>)}</ul></section>}
       {games.length > 0 && (
         <section>
