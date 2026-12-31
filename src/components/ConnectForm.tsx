@@ -20,6 +20,7 @@ export function ConnectForm() {
         ? await post<{ player: string }>("/api/connect", { chesscom: form.get("chesscom"), lichess: form.get("lichess"), speeds: form.getAll("speeds") })
         : await post<{ player: string }>("/api/pgn", { name: form.get("name"), pgn: await (form.get("file") as File).text() });
       router.push(`/p/${player}`);
+      router.refresh();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
