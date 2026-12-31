@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Board } from "@/components/Board";
 import { CONCEPTS } from "@/lib/concepts";
+import { marksOf } from "@/lib/marks";
 import { play } from "@/lib/position";
 import { THEMES, type Theme } from "@/lib/types";
 
@@ -16,7 +17,7 @@ export default function Lessons() {
             const c = CONCEPTS[t];
             const f = c.frames[1];
             return <li key={t}><Link href={`/lessons/${t}`}>
-              <Board small fen={play(c.fen, f.path)!.fen} view={c.view} arrows={f.arrows} squares={f.squares} label={f.caption} />
+              <Board small story fen={play(c.fen, f.path)!.fen} view={c.view} {...marksOf(f)} label={f.caption} />
               <strong>{THEMES[t]}</strong></Link></li>;
           })}</ul>
         </section>

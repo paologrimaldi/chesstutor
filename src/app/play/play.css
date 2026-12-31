@@ -3,8 +3,8 @@
 .play-new fieldset { border: 0; margin: 0; padding: 0; width: 100%; }
 .play-new legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
-.choices label { display: block; position: relative; font-weight: 400; background: var(--card); border: 2px solid #b4c4d6; border-radius: 8px; padding: .45rem .9rem; cursor: pointer; }
-.choices label:has(input:checked) { border-color: var(--ink); background: #e2eaf3; }
+.choices label { display: block; position: relative; font-weight: 400; background: rgba(16,32,27,.78); box-shadow: var(--rim), 0 4px 0 -1px rgba(0,0,0,.5), 0 10px 16px -8px #000; border-radius: 14px; padding: .55rem 1rem; cursor: pointer; transition: transform .12s, box-shadow .12s, background .2s; }
+.choices label:has(input:checked) { transform: translateY(3px); background: rgba(92,72,28,.85); box-shadow: inset 0 3px 6px rgba(0,0,0,.45), 0 0 0 2px var(--idea); }
 .choices label:has(input:focus-visible) { outline: 3px solid var(--idea); outline-offset: 2px; }
 .choices input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .choices strong, .choices span { display: block; }
@@ -15,14 +15,20 @@
 .says { min-height: 8.5rem; }
 .says h2 { margin-bottom: .4em; }
 .says p { margin-bottom: .8em; }
-.says.stop { box-shadow: inset 6px 0 0 var(--danger); }
-.says.chance { box-shadow: inset 6px 0 0 var(--good); }
-.says.over { box-shadow: inset 6px 0 0 var(--idea); }
+.says.stop { box-shadow: var(--rim), inset 0 0 40px -8px rgba(255,80,50,.5), 0 0 0 2px var(--danger), var(--lift); }
+.says.chance { box-shadow: var(--rim), inset 0 0 40px -8px rgba(60,220,150,.45), 0 0 0 2px var(--good), var(--lift); }
+.says.over { box-shadow: var(--rim), inset 0 0 40px -8px rgba(255,200,70,.45), 0 0 0 2px var(--idea), var(--lift); }
 .says > :last-child { margin-bottom: 0; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* The score sheet is paper, filled in by hand. */
+.panel:has(> .score) { color: var(--pencil); border-radius: 4px; padding: 1rem 1.1rem; background: repeating-linear-gradient(transparent 0 1.95rem, rgba(70,110,140,.28) 1.95rem 2rem) 0 1rem, linear-gradient(115deg, #fffaf0, #f7edd6 50%, #ecdcb8); box-shadow: 0 1px 1px rgba(0,0,0,.4), 0 18px 30px -12px rgba(0,0,0,.75); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.score .note { color: #7a6a52; }
 .score { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 2.4rem 1fr 1fr; max-height: 13rem; overflow-y: auto; position: relative; }
 .score > li { display: contents; }
-.score > li > * { padding: .2rem .4rem; }
-.score button { font-weight: 700; text-align: left; border: 0; border-radius: 6px; color: var(--ink); background: #fbdcd7; }
-.score .slip { background: #fff0c4; }
+.score > li > * { height: 2rem; padding: 0 .4rem; font: 400 1.15rem/2.2rem Kalam, cursive; }
+.score button { text-align: left; border-radius: 0; color: #b3200c; text-shadow: none; background: none; box-shadow: none; text-decoration: underline wavy rgba(200,40,20,.6) 1.5px; text-underline-offset: 3px; }
+.score .slip { color: #8a5200; text-decoration-color: rgba(200,130,0,.7); }
 .play-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+/* Brass name plates above and below the board */
+.seat { align-items: center; padding: .45rem .2rem; }
+.seat strong { color: #33210a; font: 700 .95rem/1.2 var(--display); padding: .25rem .8rem; border-radius: 5px; background: linear-gradient(100deg, #d9a540, #ffe9a9 40%, #cf9630); box-shadow: inset 0 1px 0 #fff6d6, inset 0 -1px 1px rgba(110,65,5,.5), 0 4px 8px -3px #000; text-shadow: 0 1px 0 rgba(255,246,210,.6); }
