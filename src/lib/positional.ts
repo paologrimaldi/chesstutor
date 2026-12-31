@@ -123,6 +123,19 @@ export function read(fen: string): Reading {
 
 const list = (xs: string[]) => xs.join(", ");
 
+/** Every piece and pawn under attack, with who attacks and who guards it. This settles what a piece already sees. */
+export function describeContacts(fen: string): string {
+  const board = new Chess(fen);
+  const names = (squares: Square[]) => squares.map((s) => `${NAMES[board.get(s)!.type]} ${s}`).join(", ");
+  const lines = board.board().flat().filter((p) => p && p.type !== "k").flatMap((p) => {
+    const hit = board.attackers(p!.square, other(p!.color));
+    if (!hit.length) return [];
+    const guards = board.attackers(p!.square, p!.color);
+    return [`${LONG[p!.color]} ${NAMES[p!.type]} ${p!.square}: attacked by ${names(hit)}; ${guards.length ? `guarded by ${names(guards)}` : "unguarded"}`];
+  });
+  return lines.length ? `  Under attack. ${lines.join(". ")}.` : "  Nothing is under attack.";
+}
+
 /** The lasting features of a position, one line per side, for the tutor to build on. */
 export function describeReading(fen: string): string {
   const r = read(fen);
@@ -141,7 +154,7 @@ export function describeReading(fen: string): string {
     ];
     return `  ${LONG[c]}: ${parts.filter(Boolean).join("; ")}.`;
   };
-  return [r.open.length ? `  Open files: ${list(r.open)}.` : "  No open files.", about("w"), about("b")].join("\n");
+  return [r.open.length ? `  Open files: ${list(r.open)}.` : "  No open files.", about("w"), about("b"), describeContacts(fen)].join("\n");
 }
 
 export type Shift = "weak_pawns" | "outpost" | "piece_quality" | "king_cover" | "files" | "passed_pawn";

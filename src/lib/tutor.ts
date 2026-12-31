@@ -5,6 +5,7 @@ import { finished, stockfish, winChance } from "./engine";
 import { env } from "./env";
 import { play, toMove } from "./position";
 import { CHAT_TASK, describeFacts, describeOutcome, describePath, EXPLAIN_TASK, PATTERN_TASK, PORTRAIT_TASK, SYSTEM } from "./prompts";
+import { CONCEPTS } from "./concepts";
 import { buildReport } from "./patterns";
 import { addUsage, appendChat, getChat, getPlayer, listGames, playerMoments, saveExplanation, saveNote, savePortrait, spentThisMonth, type ApiTurn } from "./store";
 import { deepen, describeStudy, reality, studied } from "./study";
@@ -183,7 +184,7 @@ function positionsOf(facts: MomentFacts, study: Study | undefined, extra: Path[]
 /** What the player's other games say about this moment: how they tend to play, and earlier mistakes of the same kind. */
 async function background(moment: Moment, game: Game): Promise<string> {
   const [games, moments] = await Promise.all([listGames(game.playerId), playerMoments(game.playerId)]);
-  const facts = styleFacts(styleOf(games));
+  const facts = styleFacts(styleOf(games), true);
   const out = facts.length ? [`HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}`] : [];
   const { theme } = moment.facts;
   if (theme !== "other") {
@@ -254,7 +255,7 @@ export async function explainPattern(player: Player, theme: Theme, moments: { mo
   }));
   const body = deep.map(({ facts, study, game, happened }, i) => `MOMENT ${i + 1}\n${describeFacts(facts, playerOf(game))}\n\n${describeStudy(facts, study, happened)}`).join("\n\n");
   const fens = deep.flatMap(({ facts, study }) => positionsOf(facts, study));
-  const style = styleFacts(styleOf(await listGames(player.id)));
+  const style = styleFacts(styleOf(await listGames(player.id)), true);
   const prompt = `${body}\n\n${style.length ? `HOW THIS PLAYER PLAYS, counted over their games:\n${style.map((f) => `- ${f}`).join("\n")}\n\n` : ""}The kind of mistake is "${THEMES[theme]}". It came up ${total} times in the games that were scanned; these are the most costly.\n\n${PATTERN_TASK}`;
   const note = await askChecked<z.infer<typeof Note>, PatternNote>("pattern", prompt, PATTERN_SCHEMA, Note, (n) => {
     const errors = [...checkText(Object.values(n).join("\n"), fens, { maxMoves: 0 }), ...tooLong(n, [["insight", 65], ["cause", 40], ["trigger", 25], ["habit", 20], ["plan", 50]])];
@@ -264,18 +265,21 @@ export async function explainPattern(player: Player, theme: Theme, moments: { mo
   return note;
 }
 
+const isStrategic = (t: Theme | "other" | undefined): boolean => Boolean(t && t !== "other" && CONCEPTS[t].area === "Strategy");
+
 /** The coach's report on a player: how they play, what holds them back, and what to do about it. */
 export async function portray(playerId: string): Promise<Portrait> {
   const [player, games, moments] = await Promise.all([getPlayer(playerId), listGames(playerId), playerMoments(playerId)]);
   if (!player) throw new TutorError("That player does not exist any more. Reload the page.");
-  const facts = styleFacts(styleOf(games));
+  const facts = styleFacts(styleOf(games), true);
   const report = buildReport(games, moments);
   if (!facts.length || report.patterns.length < 2) throw new TutorError("There are too few games to describe how you play. Add more games first.");
   const byId = new Map(moments.map((m) => [m.id, m]));
   const gameOf = new Map(games.map((g) => [g.id, g]));
-  // The costliest moment of each of the leading patterns.
-  const picks = report.patterns.slice(0, 8).map((p) => byId.get(p.examples[0])!);
-  const table = report.patterns.map((p) => `- ${THEMES[p.theme]}: ${p.count} times in ${p.games} games, cost about ${p.cost.toFixed(1)} points`).join("\n");
+  // Mostly habits of judgement: two moments of each, so that the coach sees what repeats. Simple tactics get one line each.
+  const deep = report.patterns.filter((p) => isStrategic(p.theme));
+  const picks = [...deep.slice(0, 4).flatMap((p) => p.examples.slice(0, 2)), ...report.patterns.filter((p) => !isStrategic(p.theme)).slice(0, deep.length >= 3 ? 1 : 4).map((p) => p.examples[0])].map((id) => byId.get(id)!);
+  const table = report.patterns.map((p) => `- ${THEMES[p.theme]}: ${p.count} times in ${p.games} games, cost about ${p.cost.toFixed(1)} points${isStrategic(p.theme) ? " (judgement)" : " (tactics)"}`).join("\n");
   const shown = picks.map((m, i) => `MOMENT ${i + 1} (${THEMES[m.facts.theme as Theme]})\n${describeFacts(m.facts, playerOf(gameOf.get(m.gameId)!))}\nWHAT HAPPENED NEXT in the real game: ${reality(m.facts, gameOf.get(m.gameId)!.pgn).join(" ") || "unknown"}.`).join("\n\n");
   const prompt = `HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}\n\nKINDS OF MISTAKES in ${report.games} games, most costly first:\n${table}\n${report.leads.had >= 3 ? `Clearly winning at some point in ${report.leads.had} games, not won in ${report.leads.slipped}.\n` : ""}\n${shown}\n\n${PORTRAIT_TASK}`;
   const fens = picks.flatMap((m) => knownPositions(m.facts));
@@ -283,6 +287,9 @@ export async function portray(playerId: string): Promise<Portrait> {
     const all = [r.style, r.strength, r.weakness, ...r.priorities.flatMap((p) => [p.title, p.why, p.how])];
     const errors = [...all.flatMap((t) => checkText(t, fens, { maxMoves: 1 })), ...(all.some((t) => /\bmoments? \d/i.test(t)) ? ["Do not write moment numbers in the text."] : []), ...tooLong(r, [["style", 60], ["strength", 35], ["weakness", 60]]),
       ...r.priorities.flatMap((p) => tooLong(p, [["title", 8], ["why", 45], ["how", 55]]))];
+    if (r.priorities.some((p) => /\b[a-h][1-8]\b/.test(p.title))) errors.push("A priority title must fit many games, so it must not name a square.");
+    const judged = r.priorities.filter((p) => isStrategic(picks[p.moment - 1]?.facts.theme)).length;
+    if (judged < Math.min(2, deep.length)) errors.push("At least two priorities must be about a kind of mistake marked (judgement).");
     if (r.priorities.some((p) => !picks[p.moment - 1])) errors.push(`moment must be a number from 1 to ${picks.length}.`);
     return errors.length ? { errors } : { ok: { ...r, priorities: r.priorities.map((p) => ({ ...p, moment: picks[p.moment - 1].id })), games: report.games } };
   });

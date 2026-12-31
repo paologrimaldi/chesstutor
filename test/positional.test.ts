@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { checkHistory, checkText } from "@/lib/checker";
-import { read, shifts } from "@/lib/positional";
-import { passed, reality, restingPlace, routes } from "@/lib/study";
-import { styleFacts, styleOf } from "@/lib/style";
+import { describeContacts, read, shifts } from "@/lib/positional";
+import { passed, reality, restingPlace, routes, sizeOf } from "@/lib/study";
+import { differ, styleFacts, styleOf } from "@/lib/style";
 import { themeOf } from "@/lib/themes";
 import { secondChance } from "@/lib/tutor";
 import type { EngineLine } from "@/lib/types";
@@ -83,4 +83,18 @@ it("notices when the opponent did not punish the mistake", () => {
   const f = { ply: 1 } as Parameters<typeof secondChance>[0];
   expect(secondChance(f, { graph: [70, 30, 62] }, ["h5", "Be3"])).toContain("Be3");
   expect(secondChance(f, { graph: [70, 30, 31] }, ["h5", "Nf4"])).toBe("");
+});
+it("does not call a small sample a difference", () => {
+  expect(differ({ games: 15, points: 6 }, { games: 16, points: 9 })).toBe(false);
+  expect(differ({ games: 60, points: 18 }, { games: 60, points: 36 })).toBe(true);
+});
+it("puts the size of a mistake in words", () => {
+  const l = (cp: number, win: number): EngineLine => ({ moves: [], cp, mate: null, win });
+  expect(sizeOf({ best: l(-30, 47), played: l(-215, 31) })).toContain("serious mistake, worth about 2 pawns");
+  expect(sizeOf({ best: l(60, 55), played: l(-10, 49) })).toBe("a small slip");
+  expect(sizeOf({ best: l(500, 86), played: l(-300, 25) })).toContain("turned the game");
+});
+it("lists who already attacks and guards a pawn", () => {
+  const t = describeContacts("r3kb1r/1bqn2pp/p1n1p3/1pppP3/3P4/PBN5/1PPBN1PP/R2Q1RK1 b kq - 0 13");
+  expect(t).toMatch(/White pawn e5: attacked by (?=.*queen c7)(?=.*knight d7)(?=.*knight c6)[^;]*; guarded by pawn d4\./);
 });

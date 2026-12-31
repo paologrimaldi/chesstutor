@@ -10,7 +10,7 @@ Where the truth comes from
 - The lines are analysis. The game itself went the way "WHAT HAPPENED NEXT" says. Describe analysis as what can or would follow ("the queen takes back", "then your pawn falls"). Never tell it as something the student or the opponent did.
 - Say that a side is up or down material only when a "Material change" line or your own count of the listed pieces shows it.
 - Match your tone to the size of the mistake given in the message. Say once how much it cost: call a small slip a small slip, and say so plainly when the move turned the game.
-- Before you say that a move opens or closes a line, check which pieces stand on that line.
+- Before you say that a move opens a line, or that a piece starts to attack or guard something, check the "Under attack" lists: it may do so already. If a reason is not in the facts, leave it out. A confident wrong reason is the worst thing you can give a student.
 - If the facts do not explain why something is bad, say what is certain and stop there.
 
 Depth
@@ -123,12 +123,12 @@ export const PATTERN_TASK = `These moments come from different games by the same
 Do not use move notation. Do not mention moments by number. Advice that would fit any player is useless here: the trigger, habit and plan must name the kind of piece, pawn or line these moments share.`;
 
 export const PORTRAIT_TASK = `Write the coach's report on this student. You have the facts about how they play, the kinds of mistakes they make with what each cost, and some of the most telling moments. Fields:
-- style: how this student plays, at most 60 words. What kinds of positions they steer towards and what they do there. Use the numbers.
+- style: how this student plays, at most 60 words. What they do when the position gives them a choice: which pieces they swap, which pawns they push, what they leave unsettled. Take it from the moments. Use at most two numbers, and only where they explain something.
 - strength: what already works and should be kept, at most 35 words, supported by a fact in the message. If nothing stands out, say what costs them least.
 - weakness: what costs this student most beyond simple tactics, at most 60 words. Name the pieces, pawns or decisions involved. Connect kinds of mistake only when the same cause is plain in the moments; otherwise describe the clearest one.
-- priorities: exactly three things to work on, most valuable first. Fields of each:
-  - title: at most 8 words, telling them what to do.
-  - why: at most 45 words. What goes wrong now, from their games.
+- priorities: exactly three things to work on, most valuable first. Each is a habit of judgement or a plan that will come up in many of their games, not the lesson of one position. The student knows basic tactics: at most one priority may be about tactics, and then about the decision that lets them happen. Fields of each:
+  - title: at most 8 words, telling them what to do in any game. No square names.
+  - why: at most 45 words. What goes wrong now, and what the moments of that kind share.
   - how: at most 55 words. The plan or way of thinking to use instead, concrete enough to try in the next game, and suited to how they like to play.
   - moment: the number of the moment above that shows it best. A count you quote in this priority must be the count for the kind of mistake that moment is filed under.
 Never write moment numbers in the text; the student does not see them.

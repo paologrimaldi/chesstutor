@@ -96,7 +96,15 @@ export function reality(facts: MomentFacts, pgn: string): string[] {
   } catch { return []; }
 }
 
-const sizeOf = (f: MomentFacts) => { const d = f.winBefore - f.winAfter; return d >= 30 ? "severe: it changed who should win" : d >= 16 ? "serious" : "small: the game was still open afterwards"; };
+/** How much a move cost, in words. Uses the longer look, because the scan's quick one can be well off. */
+export function sizeOf(s: Pick<Study, "best" | "played">): string {
+  const lost = s.best.win - s.played.win;
+  const pawns = s.best.cp !== null && s.played.cp !== null ? (s.best.cp - s.played.cp) / 100 : null;
+  const about = pawns !== null && pawns >= 0.75 && pawns < 9 ? `, worth about ${pawns < 1.25 ? "a pawn" : `${Math.round(pawns)} pawns`}` : "";
+  if (lost >= 30) return `it turned the game${about}`;
+  if (lost >= 13 || (pawns ?? 0) >= 1.5) return `a serious mistake${about}, but not the end of the game`;
+  return `a small slip${about}`;
+}
 
 /** The positional evidence in words, for the tutor. `facts` must already be deepened. */
 export function describeStudy(facts: MomentFacts, s: Study, happened: string[] = []): string {
@@ -109,7 +117,7 @@ export function describeStudy(facts: MomentFacts, s: Study, happened: string[] =
   const book = named ?? later;
   const out = [
     book ? `KNOWN STRUCTURE ${named ? "on the board" : "that the best line leads to"}: ${book.name}. ${book.what}\n${(["white", "black"] as const).map((c) => `  ${sideName(c)} in general: ${book.plans[c].aim} ${book.plans[c].pieces} ${book.plans[c].avoid}`).join("\n")}\nThis is general knowledge. Use what the lines of this position support, and leave out the rest.\n` : "",
-    `SIZE OF THE MISTAKE: ${sizeOf(facts)}.`,
+    `SIZE OF THE MISTAKE: ${sizeOf(s)}.`,
     happened.length > 1 ? `WHAT HAPPENED NEXT in the real game: ${happened.join(" ")}.` : "",
     `\nFEATURES of the position before the move, read from the board:\n${describeReading(facts.fenBefore)}`,
     `\nFEATURES after the played line (step ${worse.at} of REFUTATION):\n${describeReading(worse.fen)}`,
