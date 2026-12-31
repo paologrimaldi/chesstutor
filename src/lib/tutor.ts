@@ -136,7 +136,7 @@ export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts): { 
 }
 
 /** Asks until an answer passes its check, telling the tutor what was wrong each time. */
-async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => { ok: T } | { errors: string[] }): Promise<T> {
+export async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => { ok: T } | { errors: string[] }): Promise<T> {
   const messages: ApiTurn[] = [{ role: "user", content: prompt }];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const message = await ask(purpose, messages, schema);

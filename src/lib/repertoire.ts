@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { namedAt } from "./book";
+import { familyOf, slugOf } from "./names";
 import { pointsFor } from "./patterns";
 import { positionKey } from "./position";
 import type { Game, Highlight, Moment, Side } from "./types";
@@ -76,8 +77,6 @@ function nameOf(steps: Step[]): string {
   }
   return "Unusual opening";
 }
-export const familyOf = (name: string) => name.split(":")[0].split(",")[0];
-export const slugOf = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f'\u2019]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const mine = (ply: number, side: Side) => (ply % 2 === 0) === (side === "white");
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
