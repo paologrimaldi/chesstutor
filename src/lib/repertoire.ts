@@ -189,7 +189,7 @@ function courseOf(reads: Read[]): Course | null {
   const mean = (list: Read[], ply: number) => sum(list.map((r) => r.game.graph![Math.min(ply, r.game.graph!.length) - 1])) / list.length;
   const ten = mean(early, MOVE_TEN), later = mean(early, MOVE_25);
   const { points, scored } = shareOf(early);
-  const where = ten < 44 ? "opening" : ten - later >= 7 ? "plan" : scored >= 3 && known.length && later - (points / scored) * 100 >= 12 ? "later" : "fine";
+  const where = ten < 44 ? "opening" : ten - later >= 7 ? "plan" : scored >= 3 && known.length && later - (points / scored) * 100 >= 9 ? "later" : "fine";
   return { ten, later, games: early.length, where };
 }
 
@@ -201,8 +201,8 @@ function pushOf(reads: Read[], breaks: string[]): OpeningGroup["push"] {
     const made = long.filter((r) => r.steps.some((s, ply) => ply >= 8 && s.piece === "p" && mine(ply, r.game.side) && s.san.replace(/[+#]/g, "") === square));
     const missed = long.filter((r) => !made.includes(r));
     const did = shareOf(made), not = shareOf(missed);
-    // A small difference between a few games says nothing.
-    if (did.scored >= 3 && not.scored >= 3 && Math.abs(did.points / did.scored - not.points / not.scored) >= 0.2) return { square, made: did, missed: not };
+    // Shown only when the plan clearly paid off: a small difference between a few games says nothing.
+    if (did.scored >= 3 && not.scored >= 3 && did.points / did.scored - not.points / not.scored >= 0.2) return { square, made: did, missed: not };
   }
   return null;
 }
