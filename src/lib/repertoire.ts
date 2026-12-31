@@ -3,13 +3,17 @@ import { namedAt } from "./book";
 import { familyOf, slugOf } from "./names";
 import { pointsFor } from "./patterns";
 import { positionKey } from "./position";
+import { guideFor } from "./openingGuides";
+import { structureOf, type StructureKey } from "./structures";
 import type { Game, Highlight, Moment, Side } from "./types";
 
 // Finds what repeats in the openings of any player, from the moves and the scan's scores. No AI is used here.
 
 /** How many half-moves count as the opening: twelve moves for each side. */
-const PLIES = 24;
+const OPENING = 24;
 const MOVE_TEN = 20;
+/** Plans are followed until move twenty-five. */
+const MOVE_25 = 50;
 /** Average drop in winning chance, in points, that makes a repeated move worth showing. */
 const REPEATED_DROP = 5;
 const SINGLE_DROP = 12;
@@ -27,28 +31,42 @@ export type Slip = {
   drop: number;
   gameIds: string[]; momentId: string | null;
 };
-export type Reply = { san: string; games: number; points: number; scored: number };
+export type Reply = Share & { san: string };
 export type OpeningGroup = {
   slug: string; name: string; side: Side; games: number; points: number; scored: number;
   /** The full name reached most often, such as "Italian Game: Giuoco Piano". */
   variation: string;
   /** The moves these games share. */
   line: string[]; fen: string;
-  /** Average winning chance after ten moves, in games that were scanned and got that far. */
-  afterTen: { chance: number; games: number } | null;
+  course: Course | null;
+  /** The pawn push that carries the plan, and how games went with and without it. */
+  push: { square: string; made: Share; missed: Share } | null;
   repeated: Slip[]; single: Slip[];
   /** The first position where opponents went different ways, and how each went. */
   fork: { path: string[]; replies: Reply[] } | null;
   gameIds: string[];
 };
+export type Share = { games: number; points: number; scored: number };
+/** Average winning chance after move ten and after move twenty-five, in the games that lasted that long. */
+export type Course = {
+  ten: number; later: number; games: number;
+  /** Where these games are lost: before move ten, in the plan after it, or later on. "fine" when none stands out. */
+  where: "opening" | "plan" | "later" | "fine";
+};
+/** How a player does in one pawn structure, whichever opening it came from. */
+export type StructureRecord = Share & {
+  key: StructureKey; owner: Side; side: Side; course: Course | null;
+  push: OpeningGroup["push"]; openings: string[];
+  example: { gameId: string; fen: string; opponent: string };
+};
 export type Habit = {
   key: "uncastled" | "sleepers" | "queen" | "wander"; title: string; tip: string;
   times: number; of: number;
-  /** Share of points won with and without it, 0 to 1. Null when there are too few games to compare. */
-  score: { with: number; without: number } | null;
+  /** Share of points won with and without it, 0 to 1. */
+  score: { with: number; without: number };
   example: { gameId: string; fen: string; side: Side; squares: Highlight[]; opponent: string };
 };
-export type Repertoire = { games: number; groups: OpeningGroup[]; rare: { name: string; side: Side; games: number }[]; habits: Habit[] };
+export type Repertoire = { games: number; groups: OpeningGroup[]; rare: { name: string; side: Side; games: number }[]; habits: Habit[]; structures: StructureRecord[] };
 
 const g = globalThis as unknown as { __openingSteps?: Map<string, Step[] | null> };
 
@@ -59,7 +77,7 @@ function stepsOf(game: Pick<Game, "id" | "pgn">): Step[] | null {
   if (steps === undefined) {
     const chess = new Chess();
     chess.loadPgn(game.pgn);
-    const moves = chess.history({ verbose: true }).slice(0, PLIES);
+    const moves = chess.history({ verbose: true }).slice(0, MOVE_25);
     steps = moves[0]?.before === new Chess().fen()
       ? moves.map((m) => ({ san: m.san, before: m.before, key: positionKey(m.before), after: m.after, piece: m.piece, from: m.from }))
       : null;
@@ -104,7 +122,7 @@ function sharedLine(reads: Read[]): Step[] {
 
 function findSlips(reads: Read[], moments: Map<string, Moment>): Slip[] {
   const faced = new Map<string, { read: Read; ply: number }[]>();
-  for (const read of reads) read.steps.forEach((s, ply) => {
+  for (const read of reads) read.steps.slice(0, OPENING).forEach((s, ply) => {
     if (mine(ply, read.game.side)) faced.set(s.key, [...(faced.get(s.key) ?? []), { read, ply }]);
   });
   const slips: Slip[] = [];
@@ -146,8 +164,7 @@ function findFork(reads: Read[]): OpeningGroup["fork"] {
       return {
         path,
         replies: sorted.slice(0, 4).map(([san, l]) => {
-          const scored = l.flatMap((r) => (r.points === null ? [] : [r.points]));
-          return { san, games: l.length, points: sum(scored), scored: scored.length };
+          return { san, ...shareOf(l) };
         }),
       };
     }
@@ -155,6 +172,66 @@ function findFork(reads: Read[]): OpeningGroup["fork"] {
     left = sorted[0][1];
   }
   return null;
+}
+
+const shareOf = (reads: Read[]): Share => {
+  const scored = reads.flatMap((r) => (r.points === null ? [] : [r.points]));
+  return { games: reads.length, points: sum(scored), scored: scored.length };
+};
+
+function courseOf(reads: Read[]): Course | null {
+  const known = reads.filter((r) => r.game.graph?.[MOVE_25 - 1] !== undefined);
+  // Short games count for the opening only, because most of them were decided there.
+  const early = reads.filter((r) => r.game.graph?.[MOVE_TEN - 1] !== undefined);
+  if (early.length < 3) return null;
+  const mean = (list: Read[], ply: number) => sum(list.map((r) => r.game.graph![Math.min(ply, r.game.graph!.length) - 1])) / list.length;
+  const ten = mean(early, MOVE_TEN), later = mean(early, MOVE_25);
+  const { points, scored } = shareOf(early);
+  const where = ten < 44 ? "opening" : ten - later >= 7 ? "plan" : scored >= 3 && known.length && later - (points / scored) * 100 >= 12 ? "later" : "fine";
+  return { ten, later, games: early.length, where };
+}
+
+/** The first push that the player sometimes made and sometimes did not, with enough games on both sides to compare. */
+function pushOf(reads: Read[], breaks: string[]): OpeningGroup["push"] {
+  const long = reads.filter((r) => r.steps.length >= 30);
+  for (const square of breaks) {
+    // Pawn moves that land there, by a push or by a capture, once the first moves are over.
+    const made = long.filter((r) => r.steps.some((s, ply) => ply >= 8 && s.piece === "p" && mine(ply, r.game.side) && s.san.replace(/[+#]/g, "") === square));
+    const missed = long.filter((r) => !made.includes(r));
+    if (made.length >= 2 && missed.length >= 2) return { square, made: shareOf(made), missed: shareOf(missed) };
+  }
+  return null;
+}
+
+/** The structure a game settled into around move twelve. */
+function settled(read: Read): { found: NonNullable<ReturnType<typeof structureOf>>; fen: string } | null {
+  for (const ply of [24, 28, 20]) {
+    const fen = read.steps[ply - 1]?.after;
+    const found = fen && structureOf(fen);
+    if (found) return { found, fen };
+  }
+  return null;
+}
+
+function findStructures(reads: Read[]): StructureRecord[] {
+  const groups = new Map<string, { read: Read; at: NonNullable<ReturnType<typeof settled>> }[]>();
+  for (const read of reads) {
+    const at = settled(read);
+    if (!at) continue;
+    const key = `${at.found.key} ${at.found.owner} ${read.game.side}`;
+    groups.set(key, [...(groups.get(key) ?? []), { read, at }]);
+  }
+  return [...groups.values()].filter((l) => l.length >= 3).map((list) => {
+    const all = list.map((x) => x.read), { found } = list[0].at, { side } = all[0].game;
+    // A lost game shows best what the plan was for.
+    const pick = list.find((x) => x.read.points === 0) ?? list[0];
+    const { game } = pick.read;
+    return {
+      key: found.key, owner: found.owner, side, ...shareOf(all), course: courseOf(all), push: pushOf(all, found.plans[side].breaks),
+      openings: [...new Set(all.map((r) => familyOf(r.name)))].slice(0, 3),
+      example: { gameId: game.id, fen: pick.at.fen, opponent: side === "white" ? game.black : game.white },
+    };
+  }).sort((a, b) => b.games - a.games);
 }
 
 const HABITS: Record<Habit["key"], { title: string; tip: string }> = {
@@ -192,26 +269,26 @@ function findHabits(reads: Read[]): Habit[] {
     const busy = [...trips].find(([, n]) => n >= 3);
     if (busy) hits.wander.push({ read, squares: board.get(busy[0] as any)?.color === color ? [busy[0]] : [] });
   }
-  const share = (list: Read[]) => { const p = list.flatMap((r) => (r.points === null ? [] : [r.points])); return p.length >= 4 ? sum(p) / p.length : null; };
+  const share = (list: Read[]) => { const s = shareOf(list); return s.scored >= 3 ? s.points / s.scored : null; };
   return (Object.keys(HABITS) as Habit["key"][]).flatMap((key) => {
     const list = hits[key];
     if (list.length < 3 || list.length / long.length < 0.2) return [];
+    // Beginner's advice is noise unless this player's own results show that it matters.
     const with_ = share(list.map((h) => h.read)), without = share(long.filter((r) => !list.some((h) => h.read === r)));
+    if (with_ === null || without === null || without - with_ < 0.15) return [];
     // The clearest example is a lost game in which the mark can be shown.
     const pick = list.find((h) => h.read.points === 0 && h.squares.length) ?? list[0];
     return [{
       key, ...HABITS[key], times: list.length, of: long.length,
-      score: with_ !== null && without !== null ? { with: with_, without } : null,
+      score: { with: with_, without },
       example: {
         gameId: pick.read.game.id, fen: pick.read.steps[MOVE_TEN - 1].after, side: pick.read.game.side,
         squares: pick.squares.map((square) => ({ square, kind: "danger" as const })),
         opponent: pick.read.game.side === "white" ? pick.read.game.black : pick.read.game.white,
       },
     }];
-  }).sort((a, b) => cost(b) - cost(a));
+  }).sort((a, b) => (b.score.without - b.score.with) * b.times - (a.score.without - a.score.with) * a.times);
 }
-/** Habits that go with worse results come first, then the most frequent. */
-const cost = (h: Habit) => (h.score ? (h.score.without - h.score.with) * h.times : 0) + h.times / 100;
 
 export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repertoire {
   const reads: Read[] = games.flatMap((game) => {
@@ -230,20 +307,19 @@ export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repert
     const { side } = list[0].game;
     const name = familyOf(list[0].name);
     if (list.length < 2) { rare.push({ name, side, games: list.length }); continue; }
-    const scored = list.flatMap((r) => (r.points === null ? [] : [r.points]));
-    const ten = list.flatMap((r) => (r.game.graph?.[MOVE_TEN - 1] === undefined ? [] : [r.game.graph[MOVE_TEN - 1]]));
     const slips = findSlips(list, byId);
     const line = sharedLine(list);
+    const variation = mostCommon(list.map((r) => r.name));
     groups.push({
-      slug, name, side, games: list.length, points: sum(scored), scored: scored.length, variation: mostCommon(list.map((r) => r.name)),
+      slug, name, side, ...shareOf(list), variation,
       line: line.map((s) => s.san), fen: line.at(-1)?.after ?? new Chess().fen(),
-      afterTen: ten.length ? { chance: sum(ten) / ten.length, games: ten.length } : null,
+      course: courseOf(list), push: pushOf(list, guideFor(variation)?.[side].plan.breaks ?? []),
       repeated: slips.filter((s) => s.times >= 2), single: slips.filter((s) => s.times < 2),
       fork: findFork(list), gameIds: list.map((r) => r.game.id),
     });
   }
   groups.sort((a, b) => b.games - a.games);
-  return { games: reads.length, groups, rare, habits: findHabits(reads) };
+  return { games: reads.length, groups, rare, habits: findHabits(reads), structures: findStructures(reads) };
 }
 
 /** What this player did in one position, for the opening database. */
