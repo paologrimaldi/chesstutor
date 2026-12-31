@@ -61,3 +61,9 @@ There is no sign-in. Anyone who can open the app can see every player in it, so 
 own computer. Read `THIRD_PARTY.md` before changing how the engines are used.
 
 Not affiliated with Chess.com or Lichess.
+
+## Look
+
+The glass panels follow the look of [OpenGlass UI](https://github.com/moekoelueker/open-glass-ui) by Moe Luker (MIT licence).
+The pieces, the board and the room are our own models in `tools/art.js`, rendered once into `public/art` with three.js.
+Colours and shared pieces are at the top of `src/app/globals.css`. What is drawn on the board is in `BoardMarks.tsx`.

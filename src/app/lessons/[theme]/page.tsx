@@ -13,7 +13,7 @@ export default async function Lesson({ params }: { params: Promise<{ theme: stri
       <p className="note"><Link href="/lessons">All lessons</Link></p>
       <div className="split">
         <Storyboard fen={c.fen} view={c.view} frames={c.frames} />
-        <div><h1>{THEMES[theme]}</h1><p className="lead">{c.what}</p><p className="rule">{c.habit}</p></div>
+        <div className="words"><h1>{THEMES[theme]}</h1><p className="lead">{c.what}</p><p className="rule">{c.habit}</p></div>
       </div>
     </>
   );

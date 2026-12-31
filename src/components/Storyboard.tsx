@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { play } from "@/lib/position";
 import type { Frame, Side } from "@/lib/types";
+import { marksOf } from "@/lib/marks";
 import { Board } from "./Board";
 import { shared, STEP_MS, useWalk } from "./useWalk";
 
@@ -20,7 +21,7 @@ export function FrameControls({ frames, at, onGo }: { frames: Frame[]; at: numbe
   const go = (i: number) => { setPlaying(false); onGo(i); };
   return (
     <div className="frames">
-      <p className="caption" aria-live="polite">{frames[Math.max(at, 0)].caption}</p>
+      <p className="caption" aria-live="polite" key={at}>{frames[Math.max(at, 0)].caption}</p>
       <div className="frame-buttons">
         <button type="button" className="quiet" disabled={at <= 0} onClick={() => go(at - 1)}>Back</button>
         <ol className="steps">
@@ -43,7 +44,7 @@ export function Storyboard({ fen, view, frames }: { fen: string; view: Side; fra
   const { path, walking } = useWalk(f.path, back);
   return (
     <div className="storyboard">
-      <Board fen={play(fen, path)?.fen ?? fen} view={view} arrows={walking ? [] : f.arrows} squares={walking ? [] : f.squares} label={f.caption} />
+      <Board story fen={play(fen, path)?.fen ?? fen} view={view} {...(walking ? {} : marksOf(f))} label={f.caption} />
       <FrameControls frames={frames} at={at} onGo={go} />
     </div>
   );
