@@ -52,6 +52,19 @@ function SlipText({ slip: s, games, better, theme }: { slip: Slip; games: Game[]
   );
 }
 
+/** Accounts for the games that the cards leave out. */
+function Others({ group }: { group: OpeningGroup }) {
+  const { path, replies, rest } = group.fork!;
+  const other = group.games - [...replies, ...rest].reduce((n, r) => n + r.games, 0);
+  if (!rest.length && !other) return null;
+  return (
+    <p className="note lesson-more">
+      {rest.length > 0 && <>Less often: {rest.map((r, i) => <span key={r.san}>{i ? ", " : ""}<Link href={explore([...path, r.san], group.side)}>{moveLabel(path.length, r.san)}</Link> ({r.games} {r.games === 1 ? "game" : "games"})</span>)}. </>}
+      {other > 0 && `${other} more ${other === 1 ? "game" : "games"} reached this opening by another order of moves.`}
+    </p>
+  );
+}
+
 export default async function PlayerOpening({ params }: { params: Promise<{ id: string; opening: string }> }) {
   const { id, opening } = await params;
   const player = await getPlayer(id);
@@ -70,7 +83,7 @@ export default async function PlayerOpening({ params }: { params: Promise<{ id: 
         <div>
           <h1>{group.name}, with {side}</h1>
           <p className="note">{group.games} games{won === null ? "" : `, ${won}% of the points`}. {group.variation !== group.name && <>Most often the {group.variation}. </>}<Link href={explore(group.line, group.side)}>Open it in the database</Link></p>
-          <p className="lead">{diagnose(group.course, group)}</p>
+          <p className="lead">{diagnose(group.course, group, group.repeated)}</p>
           {group.push && <p><strong>{pushText(group.push)}</strong></p>}
         </div>
       </div>
@@ -104,6 +117,7 @@ export default async function PlayerOpening({ params }: { params: Promise<{ id: 
               <p>{x.games} {x.games === 1 ? "game" : "games"}{p === null ? "" : `, ${p}% of the points`}</p>
             </Link></li>;
           })}</ul>
+          <Others group={group} />
         </section>
       )}
     </>

@@ -123,10 +123,10 @@ export function Explorer(p: Props) {
                   <span className="what">{m.name && m.name !== fresh.name ? m.name : m.book ? "Book move" : m.games ? "Played, but not in the book" : "Your own move"}</span>
                   {m.tally ? (
                     <span className="tally">
-                      <span>{share(m.games, fresh.total) || "<1"}% play this</span>
-                      <span className="wdl" role="img" aria-label={`White won ${share(m.tally[0], m.games)}%, drawn ${share(m.tally[1], m.games)}%, Black won ${share(m.tally[2], m.games)}%`}>
+                      <span>{share(m.games, fresh.total) || "<1"}% play this ({m.games.toLocaleString("en-US")})</span>
+                      {m.games < 30 ? <span className="note">Too few games to judge</span> : <span className="wdl" role="img" aria-label={`White won ${share(m.tally[0], m.games)}%, drawn ${share(m.tally[1], m.games)}%, Black won ${share(m.tally[2], m.games)}%`}>
                         <i style={{ width: `${(m.tally[0] / m.games) * 100}%` }}>{share(m.tally[0], m.games)}%</i><i style={{ width: `${(m.tally[1] / m.games) * 100}%` }} /><i style={{ width: `${(m.tally[2] / m.games) * 100}%` }}>{share(m.tally[2], m.games)}%</i>
-                      </span>
+                      </span>}
                     </span>
                   ) : null}
                   {m.own && <span className="own">{p.player?.name}: {m.own.games} {m.own.games === 1 ? "game" : "games"}, {m.own.points} of {m.own.scored} points</span>}
@@ -135,7 +135,7 @@ export function Explorer(p: Props) {
             ))}
           </ul>
         ) : <p className="empty">This position is outside the book. Go back a move, or try a move on the board to see what Stockfish thinks.</p>)}
-        <p className="note">{p.counted ? `Counted from ${p.counted.games.toLocaleString("en-US")} public Lichess games. The bar shows wins for White, draws and wins for Black.` : "Names and book moves come from the Lichess opening list."}</p>
+        <p className="note">{p.counted ? `Counted from ${p.counted.games.toLocaleString("en-US")} public Lichess games. The number of games is in brackets. The bar shows wins for White, draws and wins for Black.` : "Names and book moves come from the Lichess opening list."}</p>
       </div>
     </div>
   );

@@ -2,9 +2,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { post } from "@/lib/client";
-import type { OpeningNote } from "@/lib/openingCoach";
+import type { ComparedGame, OpeningNote } from "@/lib/openingCoach";
+import { moveLabel } from "@/lib/position";
 import type { Side } from "@/lib/types";
 import { OpeningLesson } from "./OpeningLesson";
+
+const ENDED = (g: ComparedGame) => (g.points === null ? "" : g.points === 1 ? ", you won" : g.points === 0 ? ", you lost" : ", drawn");
+/** Says which game a picture comes from, and where in it. */
+const placed = (n: OpeningNote) => n.pictures.map((x) => ({ ...x, caption: `Game ${n.games.findIndex((g) => g.id === x.gameId) + 1}, after ${moveLabel(x.path.length - 1, x.path.at(-1)!)}. ${x.caption}` }));
 
 export function OpeningCoach({ player, opening, side, initial, canAsk }: { player: string; opening: string; side: Side; initial: OpeningNote | null; canAsk: boolean }) {
   const [note, setNote] = useState(initial);
@@ -22,13 +27,15 @@ export function OpeningCoach({ player, opening, side, initial, canAsk }: { playe
       <h2>What the tutor sees in your games</h2>
       {note ? (
         <OpeningLesson label="Pictures from your games" chapters={[{
-          key: note.diagnosis, label: "", view: side, frames: note.pictures,
+          key: note.diagnosis, label: "", view: side, frames: placed(note),
           text: <>
             <p className="lead">{note.diagnosis}</p>
             <h3>The plan</h3><p>{note.plan}</p>
             <h3>In your next game</h3><p>{note.change}</p>
             <p className="rule">{note.rule}</p>
-            <p className="note">Based on {note.basedOn} of your games. {[...new Set(note.pictures.map((x) => x.gameId))].map((g, i) => <span key={g}>{i ? ", " : ""}<Link href={`/g/${g}`}>{i ? `picture game ${i + 1}` : "Open the game in the first picture"}</Link></span>)}</p>
+            {note.unless && <p><strong>The exception.</strong> {note.unless}</p>}
+            <h3>The games compared</h3>
+            <ul className="compared">{note.games.map((g, i) => <li key={g.id}>Game {i + 1}: <Link href={`/g/${g.id}`}>against {g.opponent}</Link>{ENDED(g)}</li>)}</ul>
             {button}
           </>,
         }]} />

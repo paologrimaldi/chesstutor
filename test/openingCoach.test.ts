@@ -61,17 +61,25 @@ it("studies a repeated mistake that no scan had saved, and remembers what Stockf
 });
 
 it("sends back a picture that does not match the player's game, and saves the corrected note", async () => {
-  const note = (square: string, moves = 8) => ({
+  const note = (square: string, moves = 8, move = "d5") => ({
     diagnosis: "You attack the knight when it already does its job.", plan: "Block the diagonal with the d-pawn and take the lead in development.",
-    change: "When the knight jumps in, answer in the centre.", rule: "Shut the diagonal before you chase the knight.",
+    change: "When the knight jumps in, answer in the centre.", rule: "Shut the diagonal before you chase the knight.", unless: "",
+    turn: { moment: 1, move, why: "It shuts the diagonal and hits the bishop." },
     pictures: [{ game: 1, moves, caption: "Knight and bishop share one target.", arrows: [{ from: square, to: "f7", kind: "danger" }], squares: [{ square: "f7", kind: "danger" }] }],
   });
-  script = [note("h4"), note("g5", 99), note("g5")];
+  script = [note("h4"), note("g5", 99, "h6"), note("g5")];
   const saved = await explainOpening(playerId, group, games);
   expect(seen).toHaveLength(3);
   expect(seen[0].messages[0].content).toContain("Repeated mistake: after e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 the player chose h6 in 2 of 2 games");
   expect(seen[1].messages.at(-1).content).toContain("empty square");
   expect(seen[2].messages.at(-1).content).toContain("moves must be between 8 and 16");
+  expect(seen[0].messages[0].content).toContain("Costly moment 1: at half-move 8 the player chose 4... h6 and lost about 30 points");
+  expect(seen[0].messages[0].content).toContain("The player lost.");
+  // Only a move that Stockfish listed as better may be taught.
+  expect(seen[2].messages.at(-1).content).toContain("move must be one of d5");
+  expect(saved.pictures).toHaveLength(2);
+  expect(saved.pictures[1]).toMatchObject({ caption: "You played h6. Better was d5. It shuts the diagonal and hits the bishop.", arrows: [{ from: "h7", to: "h6", kind: "danger" }, { from: "d7", to: "d5", kind: "good" }] });
+  expect(saved.games.map((g) => [g.opponent, g.points])).toEqual([["Bob", 0], ["Bob", 0]]);
   expect(saved.pictures[0].path).toEqual(SLOW.split(" ").slice(0, 8));
   expect(await getOpeningNote(playerId, group.slug)).toEqual(saved);
 });

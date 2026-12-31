@@ -36,7 +36,7 @@ export type Slip = {
 export type Reply = Share & { san: string };
 export type OpeningGroup = {
   slug: string; name: string; side: Side; games: number; points: number; scored: number;
-  /** The full name reached most often, such as "Italian Game: Giuoco Piano". */
+  /** The full name reached most often, such as "Italian Game: Giuoco Piano". The plain name when no variation stands out. */
   variation: string;
   /** Lessons that fit these games, the best fit first. */
   lessons: string[];
@@ -47,7 +47,7 @@ export type OpeningGroup = {
   push: { square: string; made: Share; missed: Share } | null;
   repeated: Slip[]; single: Slip[];
   /** The first position where opponents went different ways, and how each went. */
-  fork: { path: string[]; replies: Reply[] } | null;
+  fork: { path: string[]; replies: Reply[]; rest: Reply[] } | null;
   gameIds: string[];
 };
 export type Share = { games: number; points: number; scored: number };
@@ -108,6 +108,12 @@ function mostCommon<T>(list: T[]): T {
   return [...n].sort((a, b) => b[1] - a[1])[0][0];
 }
 
+/** The most common one, if it came up at least twice and nothing else came up as often. */
+function leading(names: string[]): string | null {
+  const times = (x: string) => names.filter((n) => n === x).length, top = mostCommon(names);
+  return times(top) >= 2 && !names.some((n) => n !== top && times(n) === times(top)) ? top : null;
+}
+
 /** Moves the games share, for as long as enough of them agree. */
 function sharedLine(reads: Read[]): Step[] {
   const line: Step[] = [];
@@ -165,12 +171,8 @@ function findFork(reads: Read[]): OpeningGroup["fork"] {
     for (const r of left) counts.set(r.steps[ply].san, [...(counts.get(r.steps[ply].san) ?? []), r]);
     const sorted = [...counts].sort((a, b) => b[1].length - a[1].length);
     if (!mine(ply, side) && sorted.filter(([, l]) => l.length >= 2).length >= 2 && path.length >= 2) {
-      return {
-        path,
-        replies: sorted.slice(0, 4).map(([san, l]) => {
-          return { san, ...shareOf(l) };
-        }),
-      };
+      const replies = sorted.map(([san, l]) => ({ san, ...shareOf(l) }));
+      return { path, replies: replies.slice(0, 4), rest: replies.slice(4) };
     }
     path.push(sorted[0][0]);
     left = sorted[0][1];
@@ -320,7 +322,7 @@ export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repert
     const lessons = [...fits].sort((a, b) => special(b) - special(a) || b[1] - a[1]).map(([l]) => l);
     const slips = findSlips(list, byId);
     const line = sharedLine(list);
-    const variation = mostCommon(list.map((r) => r.name));
+    const variation = leading(list.map((r) => r.name)) ?? name;
     groups.push({
       slug, name, side, ...shareOf(list), variation, lessons,
       line: line.map((s) => s.san), fen: line.at(-1)?.after ?? new Chess().fen(),

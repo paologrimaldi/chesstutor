@@ -4,6 +4,7 @@ import { bookMoves, namedAt, searchOpenings } from "@/lib/book";
 import { checkMarks, checkText } from "@/lib/checker";
 import { finished, stockfish, stopEngines, winChance } from "@/lib/engine";
 import { guideFor, GUIDES } from "@/lib/openingGuides";
+import { diagnose } from "@/lib/openingText";
 import { play, toMove } from "@/lib/position";
 import { buildRepertoire, ownMoves } from "@/lib/repertoire";
 import type { Side } from "@/lib/types";
@@ -102,4 +103,24 @@ it("counts habits only when they repeat, and shows one on a board", () => {
 it("counts a player's own moves in a position", () => {
   const games = [game("o1", "e4 e5 Nf3", "white", "1-0"), game("o2", "e4 c5 Nf3", "white", "0-1"), game("o3", "d4 d5 c4", "white", "1/2-1/2")];
   expect(ownMoves(games, START)).toEqual([{ san: "e4", games: 2, points: 1, scored: 2 }, { san: "d4", games: 1, points: 0.5, scored: 1 }]);
+});
+
+it("accounts for every game when opponents answer in many ways", () => {
+  const replies = ["Nf3", "Nf3", "Nc3", "Nc3", "d4", "d3", "f4", "c3"];
+  const [g] = buildRepertoire(replies.map((m, i) => game(`f${i}`, `e4 c5 ${m}`, "black", "0-1")), []).groups;
+  expect(g.fork!.replies.map((r) => r.san)).toEqual(["Nf3", "Nc3", "d4", "d3"]);
+  expect(g.fork!.rest.map((r) => r.san)).toEqual(["f4", "c3"]);
+});
+
+it("names a variation only when it really came up most", () => {
+  const list = [game("v1", "d4 c5 dxc5", "black", "0-1"), game("v2", "d4 c5 d5 e5", "black", "0-1")];
+  expect(buildRepertoire(list, []).groups[0].variation).toBe("Benoni Defense");
+  expect(buildRepertoire([...list, game("v3", "d4 c5 dxc5 e6", "black", "0-1")], []).groups[0].variation).toBe("Benoni Defense: Benoni Gambit Accepted");
+});
+
+it("does not call the moves fine when one of them keeps costing something", () => {
+  const games = [0, 1, 2, 3].map((i) => game(`d${i}`, "e4 e5 Nf3 Nc6 c3 Nf6 d4 exd4 cxd4 d5", "white", "0-1", { 8: 8 }));
+  const [g] = buildRepertoire(games, []).groups, course = { ten: 52, later: 18, games: 9, where: "plan" as const };
+  expect(diagnose(course, g)).toContain("The moves are not the problem");
+  expect(diagnose(course, g, g.repeated)).toContain("5. cxd4 already costs you something each time");
 });

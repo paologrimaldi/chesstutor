@@ -56,7 +56,7 @@ export default async function PlayerOpenings({ params }: { params: Promise<{ id:
           <div>
             <p className="why">Most to gain, with {first.side === "white" ? "White" : "Black"}</p>
             <h2>{first.name}</h2>
-            <p>{diagnose(first.course, first)}</p>
+            <p>{diagnose(first.course, first, first.repeated)}</p>
             {first.push && <p className="tip">{pushText(first.push)}</p>}
             <Link className="btn" href={`/p/${id}/openings/${first.slug}`}>Work on this opening</Link>
           </div>
