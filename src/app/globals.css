@@ -100,3 +100,9 @@ th, td { text-align: left; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid
   .patterns a { grid-template-columns: 11rem 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.speeds { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; }
+.speeds legend { padding: 0; margin-bottom: .35rem; font-weight: 700; }
+.speeds label { display: flex; flex-direction: row; align-items: center; gap: .45rem; font-weight: 400; min-height: 2rem; }
+.speeds input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--action); }
+.fields .speeds { grid-column: 1 / -1; }
+.update { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1.5rem; margin: 0 0 1.75rem; }

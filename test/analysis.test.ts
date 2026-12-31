@@ -1,8 +1,8 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { analyzeGame } from "@/lib/analyze";
 import { checkMarks, checkText, knownPositions } from "@/lib/checker";
 import { parseSearch, stopEngines } from "@/lib/engine";
-import { fromPgn, splitPgn } from "@/lib/importers";
+import { fromLichess, fromPgn, splitPgn } from "@/lib/importers";
 import { openingOf } from "@/lib/openings";
 import { buildReport } from "@/lib/patterns";
 import { play } from "@/lib/position";
@@ -27,6 +27,15 @@ describe("PGN files", () => {
     expect(splitPgn(`[Event "x"]\n\n1. e4 {\n[%clk 0:01:00] }\ne5 *`)).toHaveLength(1);
   });
   it("names an opening", () => expect(openingOf(["e4", "e5", "Nf3", "Nc6", "Bb5"])?.name).toBe("Ruy Lopez"));
+});
+
+it("asks Lichess only for the chosen speeds and keeps the number asked for", async () => {
+  const game = (i: number) => JSON.stringify({ id: `g${i}`, variant: "standard", speed: "blitz", createdAt: 0, players: { white: { user: { name: "Ann" } }, black: { user: { name: "Bob" } } }, pgn: SCHOLAR });
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response([1, 2, 3, 4].map(game).join("\n")));
+  try {
+    expect(await fromLichess("ann", ["blitz", "daily"], 2)).toHaveLength(2);
+    expect(new URL(String(fetch.mock.calls[0][0])).searchParams.get("perfType")).toBe("blitz,correspondence");
+  } finally { fetch.mockRestore(); }
 });
 
 it("ignores engine scores that are only bounds", () => {
@@ -73,6 +82,16 @@ describe("naming mistakes", () => {
     ["missed_tactic", facts({ side: "white", fenBefore: "3q4/5ppp/3k4/8/8/8/5PPP/R5K1 w - - 0 1", played: "h3", better: [line(["Rd1+", "Kc5", "Rxd8", "h6"])], refutation: line(["Kc7"]) })],
     ["missed_mate", facts({ side: "white", fenBefore: "6k1/p4ppp/8/8/8/8/1r3PPP/3R2K1 w - - 0 1", played: "h3", better: [line(["Rd8#"], 100, 1)], refutation: line(["h6"]) })],
   ])("calls it %s", (theme, f) => expect(themeOf(f)).toBe(theme));
+  // Mistakes from real games that the first rules named wrongly.
+  it.each([
+    ["a piece lost after a quiet reply", "overlooked_tactic", facts({ side: "white", fenBefore: "r1bq1rk1/3p1npp/1p6/p1Q5/8/P4N2/1P1N1PPP/2R2RK1 w - - 0 19", played: "Qc4", better: [line("Qd4 Bb7 Rfe1 Bc6 h4 a4 Rc3 b5 h5 Re8 Ne4 Re6".split(" "))], refutation: line("Ba6 Qd4 Bxf1 Rxf1 d5 Rd1 Rc8 Nf1 Ng5 Nxg5 Qxg5 Ne3".split(" ")) })],
+    ["an attack on the king", "king_safety", facts({ side: "black", fenBefore: "r1b2rk1/1p3p1p/p1q1pP2/2pp1nN1/2P5/3P4/PP3PPP/R2Q1RK1 b - - 0 15", played: "Kh8", better: [line("e5 Qh5 h6 cxd5 Qxf6 Ne4 Qg6 Qxg6+ fxg6 Nxc5 b6 Na4".split(" "))], refutation: line("Qh5 h6 f4 Qb6 Nxf7+ Kh7 g4 Qc7 Ng5+ Kh8 gxf5 Rxf6".split(" ")) })],
+    ["a missed pawn", "other", facts({ side: "white", phase: "opening", ply: 6, fenBefore: "rnbqkbnr/ppp2ppp/8/4p3/3pP3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4", played: "Nbd2", better: [line("Nxe5 Ne7 f4 Nec6 Nf3 Be7 Be2 f5 O-O O-O c3 Kh8".split(" "))], refutation: line("f6 Be2 Nh6 O-O Nf7 Ne1 Be6 c3 c5 cxd4 cxd4 Bg4".split(" ")) })],
+  ])("names %s", (_, theme, f) => expect(themeOf(f)).toBe(theme));
+  it.each([
+    ["development", facts({ side: "white", phase: "opening", ply: 4, fenBefore: "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3", played: "Qg4", better: [line(["Nc3", "Nc6"])], refutation: line(["Nf6", "Qf3"]) })],
+    ["passive_plan", facts({ side: "white", fenBefore: "r4rk1/ppp2ppp/2n5/8/8/2N5/PPP2PPP/R4RK1 w - - 0 1", played: "h3", better: [line(["Rad1", "Rad8"])], refutation: line(["Rad8"]) })],
+  ])("still finds %s", (theme, f) => expect(themeOf(f)).toBe(theme));
   it("does not call a loose attacker a fork", () => {
     const p = play("2q3k1/4bppp/8/3N4/8/8/5PPP/6K1 w - - 0 1", ["Nxe7+"])!;
     expect(isFork(p.steps[0])).toBe(true);
@@ -97,6 +116,7 @@ it("calls something a pattern only when it repeats across games", () => {
   expect(r.patterns.map((p) => p.theme)).toEqual(["allowed_fork"]);
   expect(r.patterns[0]).toMatchObject({ count: 3, games: 2 });
   expect(r.once.map((p) => p.theme)).toEqual(["endgame"]);
+  expect(buildReport(games, [make("a", 1, "other"), make("b", 1, "other"), make("c", 1, "other")])).toMatchObject({ patterns: [], once: [], other: 3 });
   expect(r.leads).toEqual({ had: 3, slipped: 3 });
   expect(r.openings).toEqual([{ name: "Italian Game", side: "white", games: 3, score: 0 }]);
 });

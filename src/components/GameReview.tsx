@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { post } from "@/lib/client";
 import { moveLabel, play } from "@/lib/position";
 import { autoFrames } from "@/lib/storyboard";
-import { THEMES, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
+import { themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
 import { Board } from "./Board";
 import { FrameControls } from "./Storyboard";
 
@@ -23,7 +23,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
           <nav className="moments" aria-label="Moments that mattered">
             {props.items.map((i, n) => (
               <button key={i.moment.id} aria-pressed={n === current} onClick={() => setCurrent(n)}>
-                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {THEMES[i.moment.facts.theme]}
+                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {themeName(i.moment.facts.theme)}
               </button>
             ))}
           </nav>
@@ -134,7 +134,7 @@ function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Si
       </div>
 
       <div className="moment-text">
-        <p className="kind"><a href={`/p/${playerId}/${facts.theme}`}>{THEMES[facts.theme]}</a></p>
+        <p className="kind">{facts.theme === "other" ? themeName("other") : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}</p>
         {!explanation ? (
           <>
             <h2>You played {facts.played}</h2>

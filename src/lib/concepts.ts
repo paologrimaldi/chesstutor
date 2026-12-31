@@ -19,7 +19,7 @@ const sq = (kind: "good" | "danger" | "idea", ...squares: string[]) => squares.m
 export const CONCEPTS: Record<Theme, Concept> = {
   hanging_piece: {
     area: "Common errors",
-    what: "A piece is unguarded when nothing of yours could take back. Often it was safe until its guard moved away.",
+    what: "A piece is in danger when nothing of yours could take back, or when something cheaper can take it. Often it was safe until its guard moved away.",
     fen: "3r2k1/5ppp/8/3n4/8/7P/5PP1/3R2K1 b - - 0 1", view: "black",
     frames: [
       { path: [], arrows: [a("d8", "d5", "good"), a("d1", "d5", "danger")], squares: sq("idea", "d5"), caption: "White's rook aims at your knight, but your own rook guards it. All is well." },
@@ -30,7 +30,7 @@ export const CONCEPTS: Record<Theme, Concept> = {
   },
   free_piece: {
     area: "Common errors",
-    what: "Opponents leave pieces unguarded too. Free material is easy to miss when you are busy with your own plan.",
+    what: "Opponents leave pieces unguarded too, or put them where a cheaper piece can take them. Free material is easy to miss when you are busy with your own plan.",
     fen: "6k1/5ppp/4r3/8/1b1Q4/8/5PPP/6K1 w - - 0 1", view: "white",
     frames: [
       { path: [], arrows: [a("d4", "b4", "good")], squares: sq("good", "b4"), caption: "The bishop stands alone. Look around it: no black piece could take back." },

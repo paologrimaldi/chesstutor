@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { post } from "@/lib/client";
+import { SpeedPicker } from "./SpeedPicker";
 
 export function ConnectForm() {
   const router = useRouter();
@@ -16,7 +17,7 @@ export function ConnectForm() {
     setError("");
     try {
       const { player } = mode === "account"
-        ? await post<{ player: string }>("/api/connect", { chesscom: form.get("chesscom"), lichess: form.get("lichess") })
+        ? await post<{ player: string }>("/api/connect", { chesscom: form.get("chesscom"), lichess: form.get("lichess"), speeds: form.getAll("speeds") })
         : await post<{ player: string }>("/api/pgn", { name: form.get("name"), pgn: await (form.get("file") as File).text() });
       router.push(`/p/${player}`);
     } catch (e) {
@@ -35,6 +36,7 @@ export function ConnectForm() {
         <div className="fields" key="account">
           <label>Chess.com username<input name="chesscom" autoComplete="off" spellCheck={false} /></label>
           <label>Lichess username<input name="lichess" autoComplete="off" spellCheck={false} /></label>
+          <SpeedPicker />
         </div>
       ) : (
         <div className="fields" key="file">

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Chess } from "chess.js";
 import { openingOf } from "./openings";
-import type { Game, Side } from "./types";
+import { speedNames, type Game, type Side, type Speed } from "./types";
 
 export class ImportError extends Error {}
 export type NewGame = Omit<Game, "graph" | "playerId">;
@@ -19,6 +19,8 @@ async function get(url: string, site: string, headers: Record<string, string> = 
   if (!res.ok) throw new ImportError(`${site} answered with an error (${res.status}). Try again later.`);
   return res;
 }
+
+const MONTHS = 24;
 
 const checkName = (name: string) => {
   const n = name.trim();
@@ -49,18 +51,19 @@ function build(pgn: string, extra: Partial<NewGame> & { source: Game["source"]; 
   };
 }
 
-export async function fromChessCom(username: string, max = 30): Promise<NewGame[]> {
+export async function fromChessCom(username: string, speeds: Speed[], max = 30): Promise<NewGame[]> {
   const name = checkName(username).toLowerCase();
   const { archives } = (await (await get(`https://api.chess.com/pub/player/${name}/games/archives`, "Chess.com")).json()) as { archives: string[] };
   const out: NewGame[] = [];
-  // One request at a time, newest month first, as Chess.com asks.
-  for (const url of [...archives].reverse()) {
+  const wanted = speedNames(speeds);
+  // One request at a time, newest month first, as Chess.com asks. Two years is far enough back for a rare speed.
+  for (const url of archives.slice(-MONTHS).reverse()) {
     if (out.length >= max) break;
     if (!url.startsWith("https://api.chess.com/")) continue;
     const { games } = (await (await get(url, "Chess.com")).json()) as { games: any[] };
     for (const x of [...games].reverse()) {
       if (out.length >= max) break;
-      if (x.rules !== "chess" || !x.pgn) continue;
+      if (x.rules !== "chess" || !x.pgn || !wanted.includes(x.time_class)) continue;
       const side: Side = x.white.username.toLowerCase() === name ? "white" : "black";
       const game = build(x.pgn, {
         id: `chesscom-${x.uuid ?? String(x.url).split("/").pop()}`, source: "chesscom", side,
@@ -73,15 +76,17 @@ export async function fromChessCom(username: string, max = 30): Promise<NewGame[
   return out;
 }
 
-export async function fromLichess(username: string, max = 30): Promise<NewGame[]> {
+export async function fromLichess(username: string, speeds: Speed[], max = 30): Promise<NewGame[]> {
   const name = checkName(username);
   const query = new URLSearchParams({
     max: String(max), pgnInJson: "true", clocks: "true", finished: "true",
-    perfType: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
+    perfType: speedNames(speeds).filter((s) => s !== "daily").join(","),
   });
   const res = await get(`https://lichess.org/api/games/user/${name}?${query}`, "Lichess", { Accept: "application/x-ndjson" });
   const out: NewGame[] = [];
   for (const line of (await res.text()).split("\n")) {
+    // With several speeds, Lichess can send more games than asked for.
+    if (out.length >= max) break;
     if (!line.trim()) continue;
     const x = JSON.parse(line);
     if (x.variant !== "standard" || !x.pgn) continue;

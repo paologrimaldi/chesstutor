@@ -1,8 +1,8 @@
 export type Side = "white" | "black";
 
 export const THEMES = {
-  hanging_piece: "Leaving pieces unguarded",
-  free_piece: "Free pieces you did not take",
+  hanging_piece: "Leaving pieces where they can be taken",
+  free_piece: "Good captures you missed",
   allowed_fork: "Walking into forks",
   missed_fork: "Forks you could have played",
   overlooked_tactic: "Tactics you did not see coming",
@@ -16,6 +16,8 @@ export const THEMES = {
   passive_plan: "Pieces without a job",
 } as const;
 export type Theme = keyof typeof THEMES;
+/** What a mistake is called on screen. "other" fits no pattern. */
+export const themeName = (t: Theme | "other") => (t === "other" ? "Other mistake" : THEMES[t]);
 export const isTheme = (v: string): v is Theme => Object.hasOwn(THEMES, v);
 
 export type Phase = "opening" | "middlegame" | "endgame";
@@ -51,7 +53,7 @@ export type MomentFacts = {
   refutation: EngineLine;
   opening: string | null;
   humanMoves: HumanMove[] | null;
-  theme: Theme;
+  theme: Theme | "other";
   phase: Phase;
   /** Seconds left after the move, and the starting time, when the game recorded them. */
   clock: { left: number; start: number } | null;
@@ -82,7 +84,17 @@ export type ChatEntry = {
   board: { path: Path; arrows: Arrow[]; squares: Highlight[] } | null;
 };
 
-export type Player = { id: string; name: string; chesscom: string | null; lichess: string | null };
+export type Player = { id: string; name: string; chesscom: string | null; lichess: string | null; speeds: Speed[] };
+
+/** Game speeds a player can choose, and what the two sites call them. */
+export const SPEEDS = {
+  bullet: { label: "Bullet", names: ["bullet", "ultraBullet"] },
+  blitz: { label: "Blitz", names: ["blitz"] },
+  rapid: { label: "Rapid and classical", names: ["rapid", "classical"] },
+  daily: { label: "Daily", names: ["daily", "correspondence"] },
+} as const;
+export type Speed = keyof typeof SPEEDS;
+export const speedNames = (speeds: Speed[]): string[] => speeds.flatMap((s) => [...SPEEDS[s].names]);
 
 export type Game = {
   id: string;

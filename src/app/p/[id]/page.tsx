@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Board } from "@/components/Board";
 import { ScanStatus } from "@/components/ScanStatus";
+import { UpdateGames } from "@/components/UpdateGames";
 import { buildReport, pointsFor, type Report } from "@/lib/patterns";
 import { play } from "@/lib/position";
 import { isScanning } from "@/lib/scan";
@@ -39,6 +40,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     <>
       <h1>{player.name}: what keeps costing you games</h1>
       <ScanStatus key={`${counts.total}-${isScanning(id)}`} player={id} initial={{ ...counts, running: isScanning(id) }} />
+      {(player.chesscom || player.lichess) && <UpdateGames player={player} />}
       {report.patterns.length ? (
         <ol className="patterns">
           {report.patterns.map((p) => {
@@ -60,6 +62,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         </ol>
       ) : <p className="empty">{counts.done < counts.total ? "No pattern yet. A mistake counts as a pattern once it shows up three times in at least two games." : "No mistake came up often enough to call it a pattern. Import more games to look further back."}</p>}
       {report.once.length > 0 && <p className="note">Also seen, but too rarely to call a pattern: {report.once.map((p, i) => <span key={p.theme}>{i ? ", " : ""}<Link href={`/p/${id}/${p.theme}`}>{THEMES[p.theme].toLowerCase()}</Link> ({times(p.count)})</span>)}.</p>}
+      {report.other > 0 && <p className="note">{report.other} more costly {report.other === 1 ? "mistake fits" : "mistakes fit"} none of these patterns. You can find them in the games below.</p>}
       {notes.length > 0 && <section><h2>When it happens</h2><ul className="plain">{notes.map((n) => <li key={n}>{n}</li>)}</ul></section>}
       {report.openings.length > 0 && (
         <section><h2>Your openings</h2>

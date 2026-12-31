@@ -54,7 +54,7 @@ export function describeFacts(facts: MomentFacts, player: { elo: number | null; 
   if (facts.humanMoves?.length) {
     parts.push(`\nMoves people at this level usually choose here, most likely first: ${facts.humanMoves.map((m) => m.san).join(", ")}.`);
   }
-  parts.push(`\nKind of mistake: ${THEMES[facts.theme]}. ${CONCEPTS[facts.theme].what}`);
+  if (facts.theme !== "other") parts.push(`\nKind of mistake: ${THEMES[facts.theme]}. ${CONCEPTS[facts.theme].what}`);
   if (seenBefore >= 2) parts.push(`This player has made the same kind of mistake ${seenBefore} times in other games. Mention that it is familiar, in a few words.`);
   if (facts.clock && facts.clock.left < facts.clock.start / 10) parts.push(`The player had ${Math.round(facts.clock.left)} seconds left.`);
   return parts.filter(Boolean).join("\n");

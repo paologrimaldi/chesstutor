@@ -35,46 +35,99 @@ export function takesLoose({ move }: Step): boolean {
   return !guards.length || VALUE[move.captured] > VALUE[move.piece];
 }
 
-/** Index of the last step before the line goes quiet: the first point with no capture or check to follow. */
+/**
+ * Where a line's material result becomes visible. Quiet moves are followed too, because a piece is often
+ * lost a few moves later. Points in the middle of a trade, or after a check, do not count.
+ */
 export function settledAt(steps: Step[]): number {
-  for (let i = 1; i < steps.length; i++) {
+  const quiet = steps.flatMap((s, i) => {
     const next = steps[i + 1]?.move;
-    if (!next || (!next.captured && !next.san.includes("+") && !steps[i].move.san.includes("+"))) return i;
+    return i >= 1 && !s.move.san.includes("+") && (next ? !next.captured : !s.move.captured) ? [i] : [];
+  });
+  if (!quiet.length) return steps.length - 1;
+  const balance = (i: number) => material(steps[i].fen, "white");
+  const end = balance(quiet.at(-1)!);
+  // The first point from which that result holds.
+  let at = quiet.length - 1;
+  while (at > 0 && balance(quiet[at - 1]) === end) at--;
+  return quiet[at];
+}
+
+type Color = "w" | "b";
+const kingOf = (board: Chess, color: Color) => board.findPiece({ type: "k", color })[0] as Square;
+
+/** How many enemy pieces and pawns reach the squares around a king, and whether the queen is one of them. */
+function besiegers(fen: string, color: Color): { count: number; queen: boolean } {
+  const board = new Chess(fen);
+  const king = kingOf(board, color);
+  const enemy = color === "w" ? "b" : "w";
+  const found = new Set<Square>();
+  for (const df of [-1, 0, 1]) for (const dr of [-1, 0, 1]) {
+    const file = king.charCodeAt(0) + df, rank = Number(king[1]) + dr;
+    if (file < 97 || file > 104 || rank < 1 || rank > 8) continue;
+    for (const s of board.attackers(`${String.fromCharCode(file)}${rank}` as Square, enemy)) found.add(s);
   }
-  return steps.length - 1;
+  return { count: found.size, queen: [...found].some((s) => board.get(s)!.type === "q") };
 }
 
-function kingInCentre(fen: string, color: "w" | "b"): boolean {
-  const square = new Chess(fen).findPiece({ type: "k", color })[0] as Square;
-  return "def".includes(square[0]);
+function kingTrouble(bad: Step[], good: Step[], me: Color): boolean {
+  if (bad.filter((s) => s.move.color !== me && s.move.san.includes("+")).length >= 2) return true;
+  if (good[0].move.san.startsWith("O-O")) return true;
+  const after = besiegers(bad[Math.min(3, bad.length - 1)].fen, me);
+  const instead = besiegers(good[Math.min(3, good.length - 1)].fen, me);
+  return after.queen && after.count >= 3 && after.count > instead.count;
 }
 
-export function themeOf(f: Omit<MomentFacts, "theme">): Theme {
+const isMinor = (m: Move) => m.piece === "n" || m.piece === "b";
+/** True when a move brings a knight or bishop out from its starting row, or castles. */
+const develops = (m: Move) => m.san.startsWith("O-O") || (isMinor(m) && m.from[1] === (m.color === "w" ? "1" : "8"));
+
+/** How many squares the moved piece reaches after the move, minus before it. */
+function gainsReach({ move, fen }: Step): number {
+  const reach = (f: string, from: Square) => {
+    const board = new Chess(f);
+    let n = 0;
+    for (const file of "abcdefgh") for (const rank of "12345678") if (board.attackers(`${file}${rank}` as Square, move.color).includes(from)) n++;
+    return n;
+  };
+  return reach(fen, move.to) - reach(move.before, move.from);
+}
+
+/** Bumped when the rules below change, so that stored mistakes are named again. */
+export const RULES = 2;
+
+/** "other" means that no rule fits. Such mistakes are never counted as a habit. */
+export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
   const me = f.side === "white" ? "w" : "b";
   const bad = play(f.fenBefore, [f.played, ...f.refutation.moves])!.steps;
   const good = play(f.fenBefore, f.better[0].moves)!.steps;
   const start = material(f.fenBefore, f.side);
   const lost = start - material(bad[settledAt(bad)].fen, f.side);
   const won = material(good[settledAt(good)].fen, f.side) - start;
+  // Material that would have gone either way does not explain this mistake.
+  const swing = lost + won;
   const reply = bad[1];
 
   const mateFor = f.better[0].mate;
   if (mateFor !== null && mateFor > 0 && mateFor <= 5) return "missed_mate";
   if (f.refutation.mate !== null && f.refutation.mate < 0 && f.refutation.mate >= -6) return "allowed_mate";
 
-  if (reply && lost >= 2) {
+  if (reply && lost >= 2 && swing >= 2) {
     if (bad[0].move.captured && reply.move.to === bad[0].move.to) return "losing_capture";
     if (takesLoose(reply)) return "hanging_piece";
     if (isFork(reply) || (bad[3] && isFork(bad[3]))) return "allowed_fork";
     return "overlooked_tactic";
   }
-  if (won >= 2) {
+  if (won >= 2 && swing >= 2) {
     if (takesLoose(good[0])) return "free_piece";
     if (isFork(good[0])) return "missed_fork";
     return "missed_tactic";
   }
   if (f.phase === "endgame") return "endgame";
-  const checks = bad.filter((s) => s.move.color !== me && s.move.san.includes("+")).length;
-  if (checks >= 2 || (f.ply >= 16 && kingInCentre(bad[0].fen, me))) return "king_safety";
-  return f.phase === "opening" ? "development" : "passive_plan";
+  if (kingTrouble(bad, good, me)) return "king_safety";
+  const played = bad[0].move, best = good[0].move;
+  if (f.phase === "opening" && develops(best) && !develops(played)) return "development";
+  const quietPiece = best.piece !== "p" && best.piece !== "k" && !best.captured && !best.san.includes("+");
+  if (quietPiece && gainsReach(good[0]) >= 3 && gainsReach(bad[0]) < 3) return "passive_plan";
+  return "other";
 }

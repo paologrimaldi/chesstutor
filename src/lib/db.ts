@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { env } from "./env";
+import { RULES, themeOf } from "./themes";
 
 type Row = Record<string, any>;
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<Row[]> };
@@ -27,6 +28,8 @@ const SCHEMA = [
   `create table if not exists usage (
     id bigserial primary key, at timestamptz not null default now(), model text not null, purpose text not null,
     input int not null, output int not null, cache_read int not null, cache_write int not null, cost_usd double precision not null)`,
+  `alter table players add column if not exists speeds text not null default 'blitz,rapid,daily'`,
+  `alter table moments add column if not exists rules int not null default 1`,
 ];
 
 async function open(): Promise<Db> {
@@ -43,7 +46,18 @@ async function open(): Promise<Db> {
     db = { query: async (sql, params) => (await lite.query<Row>(sql, params as any[])).rows };
   }
   for (const statement of SCHEMA) await db.query(statement);
+  await rename(db);
   return db;
+}
+
+/** Names stored mistakes again after the naming rules change. The engine's work is kept. */
+async function rename(db: Db) {
+  const old = await db.query(`select m.id, m.theme, m.facts, g.player_id from moments m join games g on g.id = m.game_id where m.rules < $1`, [RULES]);
+  for (const r of old) {
+    const theme = themeOf(r.facts);
+    if (theme !== r.theme) await db.query(`delete from notes where player_id = $1 and theme in ($2, $3)`, [r.player_id, r.theme, theme]);
+    await db.query(`update moments set theme = $2, facts = $3, rules = $4 where id = $1`, [r.id, theme, JSON.stringify({ ...r.facts, theme }), RULES]);
+  }
 }
 
 const g = globalThis as unknown as { __tutorDb?: Promise<Db> };

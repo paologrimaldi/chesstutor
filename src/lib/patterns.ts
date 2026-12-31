@@ -9,6 +9,8 @@ export type Pattern = {
 export type Report = {
   games: number;
   patterns: Pattern[];
+  /** Mistakes that fit no pattern. */
+  other: number;
   /** Seen too rarely to call a pattern. */
   once: Pattern[];
   phases: Record<Phase, number>;
@@ -28,9 +30,12 @@ export function buildReport(games: Scanned[], moments: Moment[]): Report {
   const scanned = games.filter((g) => g.graph);
   const byTheme = new Map<Theme, Moment[]>();
   const phases: Report["phases"] = { opening: 0, middlegame: 0, endgame: 0 };
+  let other = 0;
   const lowClock = { low: 0, known: 0 };
   for (const m of moments) {
-    byTheme.set(m.facts.theme, [...(byTheme.get(m.facts.theme) ?? []), m]);
+    const { theme } = m.facts;
+    if (theme === "other") other++;
+    else byTheme.set(theme, [...(byTheme.get(theme) ?? []), m]);
     phases[m.facts.phase]++;
     if (m.facts.clock) {
       lowClock.known++;
@@ -64,7 +69,7 @@ export function buildReport(games: Scanned[], moments: Moment[]): Report {
   }
   const isPattern = (p: Pattern) => p.count >= 3 && p.games >= 2;
   return {
-    games: scanned.length, patterns: all.filter(isPattern), once: all.filter((p) => !isPattern(p)), phases, lowClock, leads,
+    games: scanned.length, patterns: all.filter(isPattern), once: all.filter((p) => !isPattern(p)), phases, lowClock, leads, other,
     openings: [...openings.values()].filter((o) => o.games >= 3).sort((a, b) => b.games - a.games).slice(0, 6),
   };
 }

@@ -1,6 +1,6 @@
 import { describeMove, material, play } from "./position";
 import { settledAt } from "./themes";
-import type { Frame, MomentFacts, Theme } from "./types";
+import type { Frame, MomentFacts } from "./types";
 
 const lossWords = (points: number) =>
   points >= 9 ? "about a queen" : points >= 5 ? "about a rook" : points >= 3 ? "about a knight or bishop" : points === 2 ? "two pawns" : "a pawn";
@@ -42,7 +42,7 @@ export function autoFrames(f: MomentFacts): Frame[] {
   return frames;
 }
 
-const CHANCES: Theme[] = ["free_piece", "missed_fork", "missed_tactic", "missed_mate"];
+const CHANCES: MomentFacts["theme"][] = ["free_piece", "missed_fork", "missed_tactic", "missed_mate"];
 
 /** The one picture that stands for a moment in a list: the chance that was missed, or the answer that hurt. */
 export function coverFrame(f: MomentFacts): Frame {

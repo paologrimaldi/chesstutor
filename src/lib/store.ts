@@ -1,17 +1,23 @@
 import { randomBytes } from "node:crypto";
 import { getDb } from "./db";
 import type { NewGame } from "./importers";
-import type { ChatEntry, Explanation, Game, Moment, MomentFacts, PatternNote, Player, Side, Theme } from "./types";
+import type { ChatEntry, Explanation, Game, Moment, MomentFacts, PatternNote, Player, Side, Speed, Theme } from "./types";
+import { speedNames } from "./types";
+import { RULES } from "./themes";
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const q = async (sql: string, params: unknown[] = []) => (await getDb()).query(sql, params);
+
+/** The speeds a player chose. PGN games without a speed always count. */
+const chosen = async (playerId: string) => speedNames(((await q(`select speeds from players where id = $1`, [playerId]))[0]?.speeds ?? "").split(",").filter(Boolean) as Speed[]);
+const COUNTS = `(g.speed is null or g.speed = any($2::text[]))`;
 
 const toGame = (r: any): Game => ({
   id: r.id, playerId: r.player_id, source: r.source, white: r.white, black: r.black, whiteElo: r.white_elo, blackElo: r.black_elo,
   result: r.result, playedAt: iso(r.played_at), speed: r.speed, opening: r.opening, pgn: r.pgn, side: r.side, graph: r.graph,
 });
 const toMoment = (r: any): Moment => ({ id: r.id, gameId: r.game_id, facts: r.facts, explanation: r.explanation });
-const toPlayer = (r: any): Player => ({ id: r.id, name: r.name, chesscom: r.chesscom, lichess: r.lichess });
+const toPlayer = (r: any): Player => ({ id: r.id, name: r.name, chesscom: r.chesscom, lichess: r.lichess, speeds: r.speeds.split(",") });
 
 // Players
 
@@ -37,6 +43,10 @@ export async function upsertPlayer(p: { name: string; chesscom: string | null; l
   return toPlayer(r);
 }
 
+export async function setSpeeds(id: string, speeds: Speed[]) {
+  await q(`update players set speeds = $2 where id = $1`, [id, speeds.join(",")]);
+}
+
 // Games
 
 export async function addGames(playerId: string, games: NewGame[]): Promise<number> {
@@ -53,7 +63,7 @@ export async function addGames(playerId: string, games: NewGame[]): Promise<numb
 export async function listGames(playerId: string) {
   const rows = await q(
     `select g.*, (select count(*)::int from moments m where m.game_id = g.id) as moments
-     from games g where player_id = $1 order by played_at desc nulls last, created_at desc`, [playerId]);
+     from games g where player_id = $1 and ${COUNTS} order by played_at desc nulls last, created_at desc`, [playerId, await chosen(playerId)]);
   return rows.map((r) => ({ ...toGame(r), moments: r.moments as number, failed: r.failed as boolean }));
 }
 export async function getGame(id: string): Promise<Game | null> {
@@ -61,11 +71,11 @@ export async function getGame(id: string): Promise<Game | null> {
   return r ? toGame(r) : null;
 }
 export async function nextUnscanned(playerId: string): Promise<Game | null> {
-  const [r] = await q(`select * from games where player_id = $1 and graph is null and not failed order by played_at desc nulls last, created_at desc limit 1`, [playerId]);
+  const [r] = await q(`select * from games g where player_id = $1 and graph is null and not failed and ${COUNTS} order by played_at desc nulls last, created_at desc limit 1`, [playerId, await chosen(playerId)]);
   return r ? toGame(r) : null;
 }
 export async function scanCounts(playerId: string): Promise<{ done: number; total: number }> {
-  const [r] = await q(`select count(*)::int as total, (count(*) filter (where graph is not null or failed))::int as done from games where player_id = $1`, [playerId]);
+  const [r] = await q(`select count(*)::int as total, (count(*) filter (where graph is not null or failed))::int as done from games g where player_id = $1 and ${COUNTS}`, [playerId, await chosen(playerId)]);
   return { done: r.done, total: r.total };
 }
 export async function markFailed(id: string) {
@@ -78,7 +88,7 @@ export async function setSide(id: string, side: Side) {
 export async function saveAnalysis(gameId: string, graph: number[], facts: MomentFacts[]) {
   await q(`delete from moments where game_id = $1`, [gameId]);
   for (const f of facts) {
-    await q(`insert into moments (id, game_id, ply, theme, facts) values ($1,$2,$3,$4,$5)`, [`${gameId}-${f.ply}`, gameId, f.ply, f.theme, JSON.stringify(f)]);
+    await q(`insert into moments (id, game_id, ply, theme, facts, rules) values ($1,$2,$3,$4,$5,$6)`, [`${gameId}-${f.ply}`, gameId, f.ply, f.theme, JSON.stringify(f), RULES]);
   }
   await q(`update games set graph = $2 where id = $1`, [gameId, JSON.stringify(graph)]);
 }
@@ -95,7 +105,7 @@ export async function listMoments(gameId: string): Promise<Moment[]> {
   return (await q(`select * from moments where game_id = $1 order by ply`, [gameId])).map(toMoment);
 }
 export async function playerMoments(playerId: string): Promise<Moment[]> {
-  return (await q(`select m.* from moments m join games g on g.id = m.game_id where g.player_id = $1 order by g.played_at desc nulls last, m.ply`, [playerId])).map(toMoment);
+  return (await q(`select m.* from moments m join games g on g.id = m.game_id where g.player_id = $1 and ${COUNTS} order by g.played_at desc nulls last, m.ply`, [playerId, await chosen(playerId)])).map(toMoment);
 }
 export async function getMoment(id: string): Promise<Moment | null> {
   const [r] = await q(`select * from moments where id = $1`, [id]);
@@ -105,7 +115,8 @@ export async function saveExplanation(id: string, explanation: Explanation) {
   await q(`update moments set explanation = $2 where id = $1`, [id, JSON.stringify(explanation)]);
 }
 /** How often a theme has come up in this player's other games. */
-export async function themeCount(playerId: string, theme: Theme, exceptGame: string): Promise<number> {
+export async function themeCount(playerId: string, theme: MomentFacts["theme"], exceptGame: string): Promise<number> {
+  if (theme === "other") return 0;
   const [r] = await q(`select count(*)::int as n from moments m join games g on g.id = m.game_id where g.player_id = $1 and m.theme = $2 and g.id <> $3`, [playerId, theme, exceptGame]);
   return r.n;
 }
