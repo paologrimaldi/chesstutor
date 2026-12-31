@@ -17,16 +17,12 @@ export function spot(square: string, view: View): Pt {
 }
 const toward = ([ax, ay]: Pt, [bx, by]: Pt, d: number): Pt => { const l = Math.hypot(bx - ax, by - ay) || 1; return [ax + ((bx - ax) / l) * d, ay + ((by - ay) / l) * d]; };
 
-/** A knight's arrow turns a corner, the way the piece does. */
-function corners(from: Pt, to: Pt): Pt[] {
-  const dx = Math.abs(from[0] - to[0]), dy = Math.abs(from[1] - to[1]);
-  if (dx + dy !== 300 || !dx || !dy) return [from, to];
-  return [from, dx > dy ? [to[0], from[1]] : [from[0], to[1]], to];
-}
-
-function Rod({ points, kind, delay, thin }: { points: Pt[]; kind: Mark; delay: number; thin?: boolean }) {
-  const end = points.at(-1)!, prev = points.at(-2)!;
-  const start = toward(points[0], points[1], 26), stop = toward(end, prev, 34);
+/** An arrow. It stops at the edge of a square that holds a piece, because that piece is what the player should see. */
+function Rod({ points, kind, delay, thin, taken }: { points: Pt[]; kind: Mark; delay: number; thin?: boolean; taken: boolean }) {
+  const goal = points.at(-1)!, prev = points.at(-2)!;
+  const reach = Math.hypot(goal[0] - prev[0], goal[1] - prev[1]);
+  const end = taken ? toward(goal, prev, Math.min(54, (46 * reach) / Math.max(Math.abs(goal[0] - prev[0]), Math.abs(goal[1] - prev[1])))) : goal;
+  const start = toward(points[0], points[1], points.length === 2 && reach < 150 ? 8 : 26), stop = toward(end, prev, 34);
   const line = [start, ...points.slice(1, -1), stop];
   const d = `M${line.map((p) => p.map((n) => n.toFixed(1)).join(",")).join("L")}`;
   const angle = (Math.atan2(end[1] - prev[1], end[0] - prev[0]) * 180) / Math.PI;
@@ -81,7 +77,7 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
           <filter id={`${id}-soft`}><feGaussianBlur stdDeviation="7" /></filter>
           <mask id={`${id}-lit`}><rect width="800" height="800" fill="#fff" /><g filter={`url(#${id}-soft)`}>{[...new Set(lit)].map((s) => { const [x, y] = spot(s, view); return <rect key={s} x={x - 50} y={y - 50} width="100" height="100" fill="#000" />; })}</g></mask>
         </defs>
-        {(story || focus.length > 0) && lit.length > 0 && <rect className="dim" width="800" height="800" fill="#0a0503" fillOpacity={focus.length ? 0.6 : 0.26} mask={`url(#${id}-lit)`} />}
+        {(story || focus.length > 0) && lit.length > 0 && <rect className="dim" width="800" height="800" fill="#0a0503" fillOpacity={focus.length ? 0.5 : 0.1} mask={`url(#${id}-lit)`} />}
         {focus.map((s) => { const [x, y] = spot(s, view); return <rect key={s} className="glow" x={x - 48} y={y - 48} width="96" height="96" rx="6" fill="none" stroke="#ffdf9a" strokeOpacity=".85" strokeWidth="3" />; })}
         {story && squares.map((s, i) => {
           const [x, y] = spot(s.square, view), [light, deep] = COLOR[s.kind];
@@ -94,18 +90,18 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
               {s.kind !== "idea" && <g transform={`translate(${Math.min(x + 40, 780)} ${Math.max(y - 40, 20)})`}>
                 <circle cx="2" cy="5" r="21" fill="#1a0800" fillOpacity=".4" />
                 <circle r="19" fill={deep} stroke="#fff3dc" strokeWidth="3" />
-                <path d={s.kind === "good" ? "M-8,0 L-2,7 L9,-7" : "M-7,-7 L7,7 M7,-7 L-7,7"} stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                <path d={s.kind === "good" ? "M-8,0 L-2,7 L9,-7" : "M0,-10 L0,2 M0,10 L0,10.1"} stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
               </g>}
             </g>
           );
         })}
         {routes.map((r, i) => (
           <g key={r.stops.join()}>
-            <Rod thin kind={r.kind} delay={afterArrows + i * 1.2} points={r.stops.map((s) => spot(s, view))} />
+            <Rod thin kind={r.kind} delay={afterArrows + i * 1.2} points={r.stops.map((s) => spot(s, view))} taken />
             {r.stops.slice(1, -1).map((s) => { const [x, y] = spot(s, view); return <circle key={s} className="stop" cx={x} cy={y} r="15" fill={COLOR[r.kind][0]} stroke={COLOR[r.kind][1]} strokeWidth="6" style={{ animationDelay: `${afterArrows + i * 1.2 + 0.3}s` }} />; })}
           </g>
         ))}
-        {arrows.map((a, i) => <Rod key={a.from + a.to + a.kind} kind={a.kind} delay={starts[i]} points={corners(spot(a.from, view), spot(a.to, view))} />)}
+        {arrows.map((a, i) => <Rod key={a.from + a.to + a.kind} kind={a.kind} delay={starts[i]} points={[spot(a.from, view), spot(a.to, view)]} taken={Boolean(pieceAt(a.to))} />)}
       </svg>
       {routes.map((r, i) => { const code = pieceAt(r.stops[0]); return code && <Traveller key={r.stops.join()} route={r} view={view} code={code} delay={afterArrows + i * 1.2} />; })}
       {labels.map((l) => {
