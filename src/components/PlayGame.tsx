@@ -117,7 +117,7 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
           ) : <button onClick={() => setOpen(null)}>Back to the game</button>}
           {error && <span className="error" role="alert">{error}</span>}
         </div>
-        <MomentPanel key={item.moment.id} {...item} side={state.side} canAsk={canAsk} seen={0} playerId={state.playerId} auto />
+        <MomentPanel key={item.moment.id} {...item} side={state.side} canAsk={canAsk} seen={0} playerId={state.playerId} auto after={[item.moment.facts.played]} />
       </>
     );
   }

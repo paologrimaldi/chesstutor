@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { getDb } from "./db";
 import type { NewGame } from "./importers";
-import type { ChatEntry, Explanation, Game, Live, Moment, MomentFacts, PatternNote, Player, Side, Speed, Theme } from "./types";
+import type { ChatEntry, Explanation, Game, Live, Moment, MomentFacts, PatternNote, Player, Portrait, Side, Speed, Study, Theme } from "./types";
 import { speedNames } from "./types";
 import { RULES } from "./themes";
 
@@ -17,7 +17,7 @@ const toGame = (r: any): Game => ({
   id: r.id, playerId: r.player_id, source: r.source, white: r.white, black: r.black, whiteElo: r.white_elo, blackElo: r.black_elo,
   result: r.result, playedAt: iso(r.played_at), speed: r.speed, opening: r.opening, pgn: r.pgn, side: r.side, graph: r.graph,
 });
-const toMoment = (r: any): Moment => ({ id: r.id, gameId: r.game_id, facts: r.facts, explanation: r.explanation });
+const toMoment = (r: any): Moment => ({ id: r.id, gameId: r.game_id, facts: r.facts, explanation: r.explanation, study: r.study ?? null });
 const toPlayer = (r: any): Player => ({ id: r.id, name: r.name, chesscom: r.chesscom, lichess: r.lichess, speeds: r.speeds.split(",") });
 
 // Players
@@ -158,6 +158,9 @@ export async function getMoment(id: string): Promise<Moment | null> {
 export async function saveExplanation(id: string, explanation: Explanation) {
   await q(`update moments set explanation = $2 where id = $1`, [id, JSON.stringify(explanation)]);
 }
+export async function saveStudy(id: string, study: Study) {
+  await q(`update moments set study = $2 where id = $1`, [id, JSON.stringify(study)]);
+}
 /** How often each theme came up in the games that count for this player. */
 export async function themeCounts(playerId: string): Promise<Record<string, number>> {
   const rows = await q(`select m.theme, count(*)::int as n from moments m join games g on g.id = m.game_id where g.player_id = $1 and ${COUNTS} group by m.theme`, [playerId, await chosen(playerId)]);
@@ -172,6 +175,15 @@ export async function getNote(playerId: string, theme: Theme): Promise<PatternNo
 }
 export async function saveNote(playerId: string, theme: Theme, note: PatternNote) {
   await q(`insert into notes (player_id, theme, note) values ($1,$2,$3) on conflict (player_id, theme) do update set note = excluded.note`, [playerId, theme, JSON.stringify(note)]);
+}
+// The portrait of a whole player is kept beside the notes, under a name no theme has.
+const PORTRAIT = "portrait";
+export async function getPortrait(playerId: string): Promise<Portrait | null> {
+  const [r] = await q(`select note from notes where player_id = $1 and theme = $2`, [playerId, PORTRAIT]);
+  return r?.note ?? null;
+}
+export async function savePortrait(playerId: string, portrait: Portrait) {
+  await q(`insert into notes (player_id, theme, note) values ($1,$2,$3) on conflict (player_id, theme) do update set note = excluded.note`, [playerId, PORTRAIT, JSON.stringify(portrait)]);
 }
 export type ApiTurn = { role: "user" | "assistant"; content: any };
 export async function getChat(momentId: string): Promise<{ entries: ChatEntry[]; api: ApiTurn[] }> {
