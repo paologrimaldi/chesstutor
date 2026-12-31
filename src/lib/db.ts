@@ -30,6 +30,7 @@ const SCHEMA = [
     input int not null, output int not null, cache_read int not null, cache_write int not null, cost_usd double precision not null)`,
   `alter table players add column if not exists speeds text not null default 'blitz,rapid,daily'`,
   `alter table moments add column if not exists rules int not null default 1`,
+  `alter table games add column if not exists live jsonb`,
 ];
 
 async function open(): Promise<Db> {

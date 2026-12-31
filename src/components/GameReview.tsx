@@ -13,7 +13,7 @@ import { useWalk } from "./useWalk";
 type Item = { moment: Moment; chat: ChatEntry[] };
 type View = { path: Path; arrows: Arrow[]; squares: Highlight[] };
 
-export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null }) {
+export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null; fixedSide?: boolean }) {
   const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
   const item = props.items[current];
   const row = useRef<HTMLElement>(null);
@@ -37,7 +37,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
         </>
       ) : <p className="empty">No costly mistakes in this game. Every move you made kept your chances within a few percent of the best one.</p>}
       <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
-      <SideSwitch gameId={props.gameId} side={props.side} />
+      {!props.fixedSide && <SideSwitch gameId={props.gameId} side={props.side} />}
     </>
   );
 }
@@ -57,7 +57,7 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
           <polyline points={line} className="line" />
         </svg>
         {plies.map((ply, n) => (
-          <button key={ply} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
+          <button key={n} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
             style={{ left: `${(x(ply) / W) * 100}%`, top: `${100 - graph[ply]}%` }} />
         ))}
       </div>
@@ -65,7 +65,8 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
   );
 }
 
-function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
+/** One mistake: its pictures, the tutor's explanation and the talk about it. */
+export function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
   const [revealed, setRevealed] = useState(false);

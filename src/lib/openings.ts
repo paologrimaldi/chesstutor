@@ -28,6 +28,19 @@ export function openingOf(sans: string[]): { name: string; plies: number } | nul
   return null;
 }
 
+/** Moves that lead on to named openings from here, and how many named lines follow each. */
+export function bookMoves(sans: string[]): Map<string, number> {
+  const book = (g.__openings ??= load());
+  const start = sans.length ? `${sans.join(" ")} ` : "";
+  const out = new Map<string, number>();
+  for (const line of book.keys()) {
+    if (!line.startsWith(start)) continue;
+    const next = line.slice(start.length).split(" ")[0];
+    if (next) out.set(next, (out.get(next) ?? 0) + 1);
+  }
+  return out;
+}
+
 export function sansOf(pgn: string): string[] {
   const chess = new Chess();
   chess.loadPgn(pgn);
