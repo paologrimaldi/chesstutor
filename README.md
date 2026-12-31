@@ -23,16 +23,19 @@ All settings are listed in `.env.example`. Games are stored in `.data/` on your 
 ### Optional
 
 - **Faster analysis:** `brew install stockfish`, then set `STOCKFISH_PATH` to the output of `which stockfish`.
-- **Human-like move predictions:** install [Maia-3](https://github.com/CSSLab/maia3) and set `MAIA_COMMAND=maia3-5m`.
-  The tutor is then told which moves people at the player's level tend to choose. This has not been tested with a real Maia yet.
+- **Human-like move predictions:** install [Maia-3](https://github.com/CSSLab/maia3) and set
+  `MAIA_COMMAND=maia3-uci --model maia3-5m --device cpu --no-use-amp`. The tutor is then told which moves people at
+  the player's level tend to choose, and its own moves in a game come from Maia. This has not been tested with a real Maia yet.
 
 ## How it works
 
 1. `importers.ts` reads public games. `scan.ts` works through them one at a time.
 2. `analyze.ts` asks Stockfish about every position and studies the moves that cost the most.
 3. `themes.ts` names each mistake with fixed rules, so scanning uses no AI. `patterns.ts` counts what repeats.
-4. `concepts.ts` holds the lessons. Tests check that their moves are legal and that Stockfish agrees with them.
-5. `tutor.ts` asks Claude to explain. `checker.ts` replays every move, piece position, arrow and claim of
+4. `game.ts` runs a game against the tutor. Every move is checked with Stockfish, and a costly one stops the game
+   so the player can try again, see why, or talk about it. `opponent.ts` picks the tutor's moves for a chosen level.
+5. `concepts.ts` holds the lessons. Tests check that their moves are legal and that Stockfish agrees with them.
+6. `tutor.ts` asks Claude to explain. `checker.ts` replays every move, piece position, arrow and claim of
    checkmate in the answer, and sends mistakes back. It cannot check judgements such as "this square is weak".
 
 ```bash
