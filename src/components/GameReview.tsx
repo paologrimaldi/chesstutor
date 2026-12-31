@@ -4,14 +4,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { post } from "@/lib/client";
 import { moveLabel, play } from "@/lib/position";
-import { autoFrames, momentName, sceneOf } from "@/lib/storyboard";
-import { INSIGHTS, themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Scene, type Side } from "@/lib/types";
+import { autoFrames, momentName } from "@/lib/storyboard";
+import { INSIGHTS, themeName, type Arrow, type ChatEntry, type Explanation, type Extras, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
+import { marksOf } from "@/lib/marks";
 import { Board } from "./Board";
+import { Chances } from "./Chances";
 import { FrameControls } from "./Storyboard";
 import { useWalk } from "./useWalk";
 
 type Item = { moment: Moment; chat: ChatEntry[] };
-type View = { path: Path; arrows: Arrow[]; squares: Highlight[] } & Scene;
+type View = { path: Path; arrows: Arrow[]; squares: Highlight[] } & Extras;
 
 export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null; fixedSide?: boolean }) {
   const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
@@ -85,6 +87,9 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }
   const view = free?.view ?? (hinting ? startView : frames[frame]);
   const { path, walking } = useWalk(view.path, back && !free);
   const fen = play(facts.fenBefore, path)?.fen ?? facts.fenBefore;
+  // The gauge follows the picture: full before the mistake, falling as soon as it is on the board.
+  const first = path[0];
+  const chances = !first ? facts.winBefore : first === facts.played ? facts.winAfter : facts.better.find((l) => l.moves[0] === first)?.win ?? null;
   const log = useRef<HTMLDivElement>(null);
   // Start at the last question, so a long answer is read from its beginning.
   useEffect(() => {
@@ -139,7 +144,8 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }
   return (
     <div className="moment">
       <div className="moment-board">
-        <Board fen={fen} view={side} arrows={walking ? [] : view.arrows} squares={walking ? [] : view.squares} {...sceneOf(walking ? null : view)} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
+        <Chances value={chances} />
+        <Board story={!free?.own} fen={fen} view={side} {...(walking ? {} : marksOf(view))} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
         {free ? (
           <div className="frames">
             <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : free.insight !== undefined ? explanation?.insights?.[free.insight]?.title : "The position the tutor is talking about."}</p>

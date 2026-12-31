@@ -1,9 +1,6 @@
 import { describeMove, material, play } from "./position";
 import { settledAt } from "./themes";
-import { themeName, type Frame, type MomentFacts, type Scene } from "./types";
-
-/** The richer marks of a picture. Empty while the pieces are still moving. */
-export const sceneOf = (f: Scene | null): Scene => ({ routes: f?.routes ?? [], focus: f?.focus ?? [], labels: f?.labels ?? [] });
+import { themeName, type Frame, type MomentFacts } from "./types";
 
 const lossWords = (points: number) =>
   points >= 9 ? "about a queen" : points >= 5 ? "about a rook" : points >= 3 ? "about a knight or bishop" : points === 2 ? "two pawns" : "a pawn";

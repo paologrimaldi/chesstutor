@@ -33,17 +33,14 @@ export type Mark = "good" | "danger" | "idea";
 export type Path = string[];
 export type Arrow = { from: string; to: string; kind: Mark };
 export type Highlight = { square: string; kind: Mark };
-/** Richer marks. Missing means there are none. */
-export type Scene = {
-  /** Journeys of a piece over several squares, starting where it stands. */
-  routes?: { stops: string[]; kind: Mark }[];
-  /** Squares to spotlight while the rest of the board dims. */
-  focus?: string[];
-  /** One to three words pinned to a square. */
-  labels?: { square: string; text: string }[];
-};
+/** A piece's journey over several squares, such as knight d2-b3-c5. */
+export type Route = { stops: string[]; kind: Mark };
+/** A few words pinned to a square. */
+export type Label = { square: string; text: string };
+/** Ways to show a plan or a structure. "focus" lights some squares and dims the rest. */
+export type Extras = { routes?: Route[]; focus?: string[]; labels?: Label[] };
 /** One picture in a visual explanation: a position, what to look at, and a short caption. */
-export type Frame = { path: Path; arrows: Arrow[]; squares: Highlight[]; caption: string } & Scene;
+export type Frame = { path: Path; arrows: Arrow[]; squares: Highlight[]; caption: string } & Extras;
 
 export type EngineLine = {
   moves: string[];
@@ -123,7 +120,7 @@ export type Moment = {
 export type ChatEntry = {
   role: "player" | "tutor";
   text: string;
-  board: ({ path: Path; arrows: Arrow[]; squares: Highlight[] } & Scene) | null;
+  board: ({ path: Path; arrows: Arrow[]; squares: Highlight[] } & Extras) | null;
 };
 
 export type Player = { id: string; name: string; chesscom: string | null; lichess: string | null; speeds: Speed[] };

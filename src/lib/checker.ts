@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { play } from "./position";
 import { read, type Reading } from "./positional";
-import type { Arrow, Highlight, MomentFacts, Path, Scene } from "./types";
+import type { Arrow, Highlight, MomentFacts, Extras, Path } from "./types";
 
 // Nothing the tutor writes reaches the player until it has passed through here.
 // We check what a chess board can settle: legal moves, where pieces stand, and claims of mate.
@@ -94,7 +94,7 @@ function canHop(type: string, color: string, from: string, to: string): boolean 
   return df ? df === 1 && up === 1 : up === 1 || (up === 2 && from[1] === (color === "w" ? "2" : "7"));
 }
 
-export function checkScene(scene: Required<Scene>, fen: string): string[] {
+export function checkScene(scene: Required<Extras>, fen: string): string[] {
   const board = new Chess(fen);
   const errors: string[] = [];
   const real = (s: string) => /^[a-h][1-8]$/.test(s);

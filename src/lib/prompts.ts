@@ -71,7 +71,8 @@ const MARKS = `Marks have a kind: "danger" (red) for what hurts the player, "goo
 - squares colour the squares that matter. At most five.
 - routes show a plan: the journey of one piece over several squares, starting where it stands in that picture. Every hop must be a move that piece can make. At most two. Prefer a route to several arrows when a piece needs more than one move.
 - focus spotlights up to twelve squares and dims the rest: a pawn chain, a complex of weak squares, a stuck piece with the pawns that block it. Use it when the point is a structure rather than a move.
-- labels pin one to three words to a square, at most two in a picture: "your outpost", "nobody guards this". They should make the picture readable without the text.
+- labels pin one to three words to a square, at most two in a picture: "your outpost", "nobody guards this". They should make the picture readable without the text. A label covers the lower part of the square above it, so do not pin one right below a piece that matters.
+Marks appear one after another in the order you list them, so put the cause before the effect.
 Give each picture one job. A list you do not need stays empty.`;
 
 export const EXPLAIN_TASK = `Explain this moment. First the short story of the move, then the deeper reading of the position. Fields:

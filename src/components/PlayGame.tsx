@@ -24,7 +24,8 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
   const [hint, setHint] = useState<{ from: string; to: string; step: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  /** The move that was just taken back after a stop, and what the tutor said about it. */
+  const [retrying, setRetrying] = useState<{ san: string; ply: number; hint: string } | null>(null);
   const [error, setError] = useState("");
   const list = useRef<HTMLOListElement>(null);
 
@@ -84,8 +85,11 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
     if (picked && targets.some((m) => m.to === square)) { move(picked, square); return; }
     setPicked(square !== picked && board.get(square as Square)?.color === color ? square : null);
   }
-  async function tryAgain() { if (await act({ action: "back" })) { setOpen(null); setRetrying(true); } }
-  async function playOn() { setOpen(null); setRetrying(false); await act({ action: "keep" }, PAUSE_MS); }
+  async function tryAgain() {
+    const back = stopped && { san: state.sans.at(-1)!, ply: state.sans.length - 1, hint: nudge(stopped.moment.facts) };
+    if (await act({ action: "back" })) { setOpen(null); setRetrying(back ?? null); }
+  }
+  async function playOn() { setOpen(null); setRetrying(null); await act({ action: "keep" }, PAUSE_MS); }
   /** Opens a mistake with the newest talk and explanation about it. */
   async function look(id: string) {
     if (!state.result) {
@@ -138,6 +142,7 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
     if (busy) return { title: "The tutor is thinking" };
     if (stopped) return { tone: "stop", title: `Wait. ${state.sans.at(-1)} costs you.`, text: nudge(stopped.moment.facts) };
     if (hint) return { title: hint.step === 1 ? "Look at the marked piece" : "This is the strongest move", text: hint.step === 1 ? "Where could it do the most?" : "Before you play it, ask yourself what it does." };
+    if (retrying && state.sans.length === retrying.ply) return { tone: "chance", title: `Find something better than ${retrying.san}`, text: `The tutor said: “${retrying.hint}”` };
     if (retrying && lastMine < state.sans.length - 1 && verdict) {
       if (verdict === "best") return { title: "That is the move", text: "Nothing in the position is stronger." };
       if (verdict === "good") return { title: "That works", text: "This time the move holds." };
@@ -171,7 +176,7 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
         {!state.result && !state.paused && (
           <div className="row">
             <button className="quiet" disabled={!mine || hint?.step === 2} onClick={askHint}>{hint ? "Show the move" : "Hint"}</button>
-            <button className="quiet" disabled={!mine || lastMine < 0} onClick={() => { setRetrying(false); void act({ action: "back" }); }}>Take back</button>
+            <button className="quiet" disabled={!mine || lastMine < 0} onClick={() => { setRetrying(null); void act({ action: "back" }); }}>Take back</button>
             {leaving ? <><button className="quiet" onClick={() => act({ action: "resign" })}>Yes, resign</button><button className="quiet" onClick={() => setLeaving(false)}>Keep playing</button></>
               : <button className="quiet" disabled={!mine} onClick={() => setLeaving(true)}>Resign</button>}
           </div>

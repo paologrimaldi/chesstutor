@@ -5,6 +5,7 @@ import { PatternCoach } from "@/components/PatternCoach";
 import { Storyboard } from "@/components/Storyboard";
 import { CONCEPTS } from "@/lib/concepts";
 import { buildReport } from "@/lib/patterns";
+import { marksOf } from "@/lib/marks";
 import { moveLabel, play } from "@/lib/position";
 import { getNote, getPlayer, listGames, playerMoments } from "@/lib/store";
 import { coverFrame } from "@/lib/storyboard";
@@ -28,7 +29,7 @@ export default async function PatternPage({ params }: { params: Promise<{ id: st
       <p className="note"><Link href={`/p/${id}`}>Back to {player.name}’s patterns</Link></p>
       <div className="split">
         <Storyboard fen={concept.fen} view={concept.view} frames={concept.frames} />
-        <div>
+        <div className="words">
           <h1>{THEMES[theme]}</h1>
           <p className="lead">{concept.what}</p>
           <p className="rule">{concept.habit}</p>
@@ -40,7 +41,7 @@ export default async function PatternPage({ params }: { params: Promise<{ id: st
             const frame = coverFrame(m.facts);
             const game = games.find((g) => g.id === m.gameId)!;
             return <li key={m.id}><Link href={`/g/${m.gameId}?m=${encodeURIComponent(m.id)}`}>
-              <Board small fen={play(m.facts.fenBefore, frame.path)!.fen} view={m.facts.side} arrows={frame.arrows} squares={frame.squares} label={`After ${m.facts.played}`} />
+              <Board small story fen={play(m.facts.fenBefore, frame.path)!.fen} view={m.facts.side} {...marksOf(frame)} label={`After ${m.facts.played}`} />
               <strong>{moveLabel(m.facts.ply, m.facts.played)}</strong> against {game.side === "white" ? game.black : game.white}
             </Link></li>;
           })}</ul>

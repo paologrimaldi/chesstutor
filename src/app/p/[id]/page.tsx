@@ -6,6 +6,7 @@ import { ScanStatus } from "@/components/ScanStatus";
 import { CONCEPTS } from "@/lib/concepts";
 import { PortraitCoach } from "@/components/PortraitCoach";
 import { buildReport, type Pattern, type Report } from "@/lib/patterns";
+import { marksOf } from "@/lib/marks";
 import { moveLabel, play } from "@/lib/position";
 import { styleFacts, styleOf } from "@/lib/style";
 import { hasKey } from "@/lib/tutor";
@@ -31,7 +32,7 @@ function habits(r: Report): string[] {
 
 function Example({ moment }: { moment: Moment }) {
   const frame = coverFrame(moment.facts);
-  return <Board small fen={play(moment.facts.fenBefore, frame.path)!.fen} view={moment.facts.side} arrows={frame.arrows} squares={frame.squares} label="One of your own games" />;
+  return <Board small story fen={play(moment.facts.fenBefore, frame.path)!.fen} view={moment.facts.side} {...marksOf(frame)} label="One of your own games" />;
 }
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
