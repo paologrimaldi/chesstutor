@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { play } from "@/lib/position";
 import type { Frame, Side } from "@/lib/types";
 import { Board } from "./Board";
+import { STEP_MS, useWalk } from "./useWalk";
 
 /** Buttons and caption for a series of pictures. The board itself is drawn by whoever owns it. */
 export function FrameControls({ frames, at, onGo }: { frames: Frame[]; at: number; onGo: (i: number) => void }) {
@@ -11,7 +12,7 @@ export function FrameControls({ frames, at, onGo }: { frames: Frame[]; at: numbe
   useEffect(() => {
     if (!playing) return;
     if (at >= last) { setPlaying(false); return; }
-    const t = setTimeout(() => onGo(at + 1), 1200 + frames[at].caption.length * 45);
+    const t = setTimeout(() => onGo(at + 1), 1200 + frames[at].caption.length * 45 + frames[at].path.length * STEP_MS);
     return () => clearTimeout(t);
   }, [playing, at, last, frames, onGo]);
   const go = (i: number) => { setPlaying(false); onGo(i); };
@@ -36,9 +37,10 @@ export function FrameControls({ frames, at, onGo }: { frames: Frame[]; at: numbe
 export function Storyboard({ fen, view, frames }: { fen: string; view: Side; frames: Frame[] }) {
   const [at, setAt] = useState(0);
   const f = frames[at];
+  const { path, walking } = useWalk(f.path);
   return (
     <div className="storyboard">
-      <Board fen={play(fen, f.path)?.fen ?? fen} view={view} arrows={f.arrows} squares={f.squares} label={f.caption} />
+      <Board fen={play(fen, path)?.fen ?? fen} view={view} arrows={walking ? [] : f.arrows} squares={walking ? [] : f.squares} label={f.caption} />
       <FrameControls frames={frames} at={at} onGo={setAt} />
     </div>
   );

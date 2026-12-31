@@ -8,6 +8,8 @@ import type { Arrow, Highlight, MomentFacts, Path } from "./types";
 
 const SAN = /(?<![A-Za-z0-9])(?:O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][18]=[QRBN])[+#]?(?![A-Za-z0-9])/g;
 const PIECES: Record<string, string> = { king: "k", queen: "q", rook: "r", bishop: "b", knight: "n", pawn: "p" };
+// Only claims that mate happens. "Try to find a mate here" is a fair thing to say when there is none.
+const MATE = /\b(?:is|are|gets?|be|been|being|was)\s+(?:check)?mated\b|\b(?:is|it's|forces?|forced|leads? to|ends? (?:in|with)|delivers?|gives?|with|threatens?|allows?)\s+(?:a\s+)?(?:forced\s+)?(?:check)?mate\b|\bmates?\s+in\s+(?:one|two|three|four|five|\d)\b|(?:^|[.!?]\s+)checkmate\b/i;
 const NAME = "(king|queen|rook|bishop|knight|pawn)";
 const ON = new RegExp(`(?:\\b(white|black)(?:['\u2019]s)?\\s+)?\\b${NAME}\\s+(?:is |sits |stands |lands |standing |sitting )?(?:on|at)\\s+([a-h][1-8])\\b`, "gi");
 const AT = new RegExp(`\\b([a-h][1-8])[- ]${NAME}\\b`, "gi");
@@ -45,7 +47,7 @@ export function checkText(text: string, fens: string[], opts: { maxMoves?: numbe
   for (const [whole, square, piece] of text.matchAll(AT)) {
     if (!has(PIECES[piece.toLowerCase()], square.toLowerCase())) errors.push(`"${whole}" is wrong: there is no ${piece} on ${square} in the lines you were given.`);
   }
-  if (/\b(?:check)?mat(?:e|ed|ing)\b/i.test(text) && !boards.some((b) => b.isCheckmate())) {
+  if (MATE.test(text) && !boards.some((b) => b.isCheckmate())) {
     errors.push("You mention mate, but no line you were given ends in checkmate.");
   }
   return errors;

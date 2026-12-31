@@ -108,8 +108,8 @@ describe("naming mistakes", () => {
 describe("the move checker", () => {
   const f: MomentFacts = { ...facts({ side: "white", fenBefore: "2q3k1/5ppp/8/3N4/8/8/5PPP/3R2K1 w - - 0 1", played: "h3", better: [line(["Ne7+", "Kf8", "Nxc8"])], refutation: line(["Qe8"]) }), theme: "missed_fork" };
   const fens = knownPositions(f);
-  it.each(["The knight on e7 hits the king.", "Play Ne7+ and take the queen.", "White's knight on d5 is strong."])("accepts: %s", (t) => expect(checkText(t, fens)).toEqual([]));
-  it.each(["Play Nb7 at once.", "The bishop on c4 helps.", "Black's knight on d5 is strong.", "This leads to checkmate.", "The f7 rook is loose."])("rejects: %s", (t) => expect(checkText(t, fens)).toHaveLength(1));
+  it.each(["The knight on e7 hits the king.", "Play Ne7+ and take the queen.", "White's knight on d5 is strong.", "Try to find a mate here.", "There is no checkmate yet."])("accepts: %s", (t) => expect(checkText(t, fens)).toEqual([]));
+  it.each(["Play Nb7 at once.", "The bishop on c4 helps.", "Black's knight on d5 is strong.", "This leads to checkmate.", "Your king is mated.", "It is mate in two.", "The f7 rook is loose."])("rejects: %s", (t) => expect(checkText(t, fens)).toHaveLength(1));
   it("limits notation", () => expect(checkText("Ne7+ Kf8 Nxc8", fens, { maxMoves: 1 })).toHaveLength(1));
   it("rejects arrows from empty squares", () => expect(checkMarks([{ from: "a5", to: "a6", kind: "good" }], [], fens[0])).toHaveLength(1));
 });

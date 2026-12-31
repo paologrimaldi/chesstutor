@@ -62,6 +62,13 @@ it("sends a wrong claim back and keeps the corrected story", async () => {
   expect(await spentThisMonth()).toBeCloseTo(0.048);
 });
 
+it("sends back a rule that is too long to remember", async () => {
+  const long = { ...story("The knight lands and hits both."), rule: "Before you make any quiet move at all, look at every knight check and then ask what else it hits." };
+  script = [say(long), say(story("The knight lands and hits both."))];
+  expect((await explain(moment, game)).rule).toBe("Look at every knight check.");
+  expect(seen[1].messages.at(-1).content).toContain("too long");
+});
+
 it("gives up rather than show a claim that stays wrong", async () => {
   script = [1, 2, 3].map(() => say(story("The bishop on c4 joins in.")));
   await expect(explain(moment, game)).rejects.toThrow("move checker");

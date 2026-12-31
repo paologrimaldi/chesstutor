@@ -17,6 +17,7 @@ How to explain
 - Talk about squares and pieces the player can point to. Avoid engine scores, percentages and centipawns.
 - Write to the player as "you". Call the other side "your opponent", or by colour when that is clearer.
 - Match the player's rating. Explain any term a player at that level may not know.
+- Do not say that a mistake is familiar or that the player makes it often, unless the message shows it. The page shows those counts.
 - Be warm and direct. No praise that is not earned, no scolding.
 
 A checker replays every move and piece position you mention. If it reports a mistake, fix that mistake and answer again in full.`;
@@ -41,7 +42,7 @@ export function describeOutcome(l: EngineLine, facts: MomentFacts): string {
   return outcome(l, `the player (${sideName(facts.side)})`);
 }
 
-export function describeFacts(facts: MomentFacts, player: { elo: number | null; site: string }, seenBefore: number): string {
+export function describeFacts(facts: MomentFacts, player: { elo: number | null; site: string }): string {
   const parts = [
     `Player: ${sideName(facts.side)}, rated about ${player.elo ?? "unknown"} on ${player.site}.`,
     facts.opening && facts.ply < 30 ? `Opening: ${facts.opening}.` : "",
@@ -55,7 +56,6 @@ export function describeFacts(facts: MomentFacts, player: { elo: number | null; 
     parts.push(`\nMoves people at this level usually choose here, most likely first: ${facts.humanMoves.map((m) => m.san).join(", ")}.`);
   }
   if (facts.theme !== "other") parts.push(`\nKind of mistake: ${THEMES[facts.theme]}. ${CONCEPTS[facts.theme].what}`);
-  if (seenBefore >= 2) parts.push(`This player has made the same kind of mistake ${seenBefore} times in other games. Mention that it is familiar, in a few words.`);
   if (facts.clock && facts.clock.left < facts.clock.start / 10) parts.push(`The player had ${Math.round(facts.clock.left)} seconds left.`);
   return parts.filter(Boolean).join("\n");
 }
@@ -70,15 +70,15 @@ export const EXPLAIN_TASK = `Explain this moment as a short picture story. Field
 - idea: the single reason the move fails, in one sentence.
 - frames: two to four pictures, in the order that makes the idea click. Usually: what the player overlooked, the moment it goes wrong, and what the better move does.
   - line is "refutation" or "better" (BETTER 1). moves is how many numbered steps of that line are played in this picture; 0 is the position before the move. For the refutation, step 1 is the played move.
-  - Skip steps freely. Show only the positions where something becomes visible.
+  - moves is at most 6. The board plays the steps between two pictures by itself, so show only the positions where something becomes visible. Say in the caption why the better move helps, not where a long line might end.
   - caption: one or two short sentences, at most 25 words, saying what to see. At most one move in notation.
-- rule: a short rule the player can carry to other games. No notation and no square names.
-- question: one question, answerable from the board, that shows whether the idea landed.
+- rule: one sentence of at most 12 words that the player can carry to other games, like a saying. No notation and no square names.
+- question: one simple question that shows whether the idea landed. It must have one definite answer that the player can point to on the board. No trick questions whose answer is "none".
 
 ${MARKS}`;
 
 export const CHAT_TASK = `The player now wants to talk about this moment. Fields of each answer:
-- reply: your answer, usually under 80 words. Answer the question that was asked. If the player is answering your question, say whether they are right and why. If they have not understood, try a different angle rather than repeating yourself. Ask something back only when it helps them think.
+- reply: your answer, usually under 60 words. Answer the question that was asked. If the player is answering your question, say whether they are right and why. If they have not understood, try a different angle rather than repeating yourself. Ask something back only when it helps them think.
 - show: true when a picture on the board helps, which is most of the time. Otherwise false.
 - path: the moves from the position before the played move to the position to show, in standard notation. Empty means that starting position.
 - arrows and squares: marks on the shown position.
@@ -87,8 +87,8 @@ Before you judge a move or plan that is not in the lines you were given, call lo
 ${MARKS}`;
 
 export const PATTERN_TASK = `These moments come from different games by the same player, and a program grouped them as the same kind of mistake. Find what they have in common beyond the name, so the player recognises the situation before it happens again. Fields:
-- insight: two or three short sentences on what this player keeps overlooking, based only on what these moments share. If they share little, say so.
-- trigger: one sentence starting with "When", naming the situation on the board that should make the player stop and look.
-- habit: one short thing to do at the board each time. No square names.
+- insight: at most two short sentences, 35 words in all, on what this player keeps overlooking, based only on what these moments share. If they share little, say so.
+- trigger: one sentence of at most 18 words starting with "When", naming the situation on the board that should make the player stop and look.
+- habit: one thing to do at the board each time, at most 12 words. No square names.
 - question: one question to ask themselves during a game, in their own voice.
 Do not use move notation. Do not mention games by number.`;

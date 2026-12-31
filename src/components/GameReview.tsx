@@ -8,28 +8,35 @@ import { autoFrames } from "@/lib/storyboard";
 import { themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
 import { Board } from "./Board";
 import { FrameControls } from "./Storyboard";
+import { useWalk } from "./useWalk";
 
 type Item = { moment: Moment; chat: ChatEntry[] };
 type View = { path: Path; arrows: Arrow[]; squares: Highlight[] };
 
-export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; start: string | null }) {
+export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null }) {
   const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
   const item = props.items[current];
+  const row = useRef<HTMLElement>(null);
+  // Keep the chosen moment in view without moving the page.
+  useEffect(() => {
+    const chosen = row.current?.children[current] as HTMLElement | undefined;
+    if (chosen) row.current!.scrollTo({ left: chosen.offsetLeft - 4 });
+  }, [current]);
   return (
     <>
-      <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
       {item ? (
         <>
-          <nav className="moments" aria-label="Moments that mattered">
+          <nav ref={row} className="moments" aria-label="Moments that mattered">
             {props.items.map((i, n) => (
               <button key={i.moment.id} aria-pressed={n === current} onClick={() => setCurrent(n)}>
                 <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {themeName(i.moment.facts.theme)}
               </button>
             ))}
           </nav>
-          <MomentPanel key={item.moment.id} {...item} side={props.side} canAsk={props.canAsk} playerId={props.playerId} />
+          <MomentPanel key={item.moment.id} {...item} side={props.side} canAsk={props.canAsk} seen={props.counts[item.moment.facts.theme] ?? 0} playerId={props.playerId} />
         </>
       ) : <p className="empty">No costly mistakes in this game. Every move you made kept your chances within a few percent of the best one.</p>}
+      <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
       <SideSwitch gameId={props.gameId} side={props.side} />
     </>
   );
@@ -58,7 +65,7 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
   );
 }
 
-function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Side; canAsk: boolean; playerId: string }) {
+function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
   const [revealed, setRevealed] = useState(false);
@@ -74,12 +81,18 @@ function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Si
   /** Set while the board shows something other than the picture story. */
   const [free, setFree] = useState<{ view: View; own: boolean } | null>(null);
   const view = free?.view ?? (hinting ? startView : frames[frame]);
-  const fen = play(facts.fenBefore, view.path)?.fen ?? facts.fenBefore;
+  const { path, walking } = useWalk(view.path);
+  const fen = play(facts.fenBefore, path)?.fen ?? facts.fenBefore;
   const log = useRef<HTMLDivElement>(null);
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [entries, busy]);
+  // Start at the last question, so a long answer is read from its beginning.
+  useEffect(() => {
+    const last = [...(log.current?.querySelectorAll<HTMLElement>(".say.player") ?? [])].at(-1);
+    if (last) log.current!.scrollTo({ top: last.offsetTop });
+  }, [entries, busy]);
   const go = useCallback((i: number) => { setFree(null); setFrame(i); }, []);
 
   function onMove(from: string, to: string): boolean {
+    if (walking) return false;
     // A move for the player also counts as "what I would have played instead", tried from the position before the mistake.
     for (const [base, path] of [[fen, view.path], [facts.fenBefore, []]] as [string, Path][]) {
       try {
@@ -121,7 +134,7 @@ function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Si
   return (
     <div className="moment">
       <div className="moment-board">
-        <Board fen={fen} view={side} arrows={view.arrows} squares={view.squares} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
+        <Board fen={fen} view={side} arrows={walking ? [] : view.arrows} squares={walking ? [] : view.squares} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
         {free ? (
           <div className="frames">
             <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : "The position the tutor is talking about."}</p>
@@ -134,7 +147,7 @@ function MomentPanel({ moment, chat, side, canAsk, playerId }: Item & { side: Si
       </div>
 
       <div className="moment-text">
-        <p className="kind">{facts.theme === "other" ? themeName("other") : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}</p>
+        <p className="kind">{facts.theme === "other" ? themeName("other") : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}{facts.theme !== "other" && seen >= 3 && <span className="seen"> {seen} times in your games</span>}</p>
         {!explanation ? (
           <>
             <h2>You played {facts.played}</h2>

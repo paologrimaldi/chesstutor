@@ -114,11 +114,10 @@ export async function getMoment(id: string): Promise<Moment | null> {
 export async function saveExplanation(id: string, explanation: Explanation) {
   await q(`update moments set explanation = $2 where id = $1`, [id, JSON.stringify(explanation)]);
 }
-/** How often a theme has come up in this player's other games. */
-export async function themeCount(playerId: string, theme: MomentFacts["theme"], exceptGame: string): Promise<number> {
-  if (theme === "other") return 0;
-  const [r] = await q(`select count(*)::int as n from moments m join games g on g.id = m.game_id where g.player_id = $1 and m.theme = $2 and g.id <> $3`, [playerId, theme, exceptGame]);
-  return r.n;
+/** How often each theme came up in the games that count for this player. */
+export async function themeCounts(playerId: string): Promise<Record<string, number>> {
+  const rows = await q(`select m.theme, count(*)::int as n from moments m join games g on g.id = m.game_id where g.player_id = $1 and ${COUNTS} group by m.theme`, [playerId, await chosen(playerId)]);
+  return Object.fromEntries(rows.map((r) => [r.theme, r.n]));
 }
 
 // Notes and chat

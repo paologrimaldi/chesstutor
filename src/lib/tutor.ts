@@ -5,7 +5,7 @@ import { finished, stockfish, winChance } from "./engine";
 import { env } from "./env";
 import { play, toMove } from "./position";
 import { CHAT_TASK, describeFacts, describeOutcome, describePath, EXPLAIN_TASK, PATTERN_TASK, SYSTEM } from "./prompts";
-import { addUsage, appendChat, getChat, saveExplanation, saveNote, spentThisMonth, themeCount, type ApiTurn } from "./store";
+import { addUsage, appendChat, getChat, saveExplanation, saveNote, spentThisMonth, type ApiTurn } from "./store";
 import { THEMES, type ChatEntry, type EngineLine, type Explanation, type Game, type Moment, type MomentFacts, type Path, type PatternNote, type Player, type Theme } from "./types";
 
 /** Problems the player can do something about. The message is shown as is. */
@@ -18,6 +18,8 @@ const PRICES: Record<string, { in: number; out: number; read: number; write: num
 };
 const MAX_ATTEMPTS = 3;
 const MAX_LOOKS = 6;
+/** Pictures further into a line than this stop looking like the same game. */
+const MAX_DEPTH = 6;
 
 export function costOf(model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number }): number {
   const p = PRICES[model] ?? PRICES["claude-opus-5-6"];
@@ -119,6 +121,7 @@ export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts): { 
     const where = (e: string) => `Frame ${i + 1}: ${e}`;
     if (f.moves < 0 || f.moves > line.length) errors.push(where(`moves must be between 0 and ${line.length} for that line.`));
     const path = line.slice(0, Math.max(0, Math.min(f.moves, line.length)));
+    if (f.moves > MAX_DEPTH) errors.push(where(`moves is ${f.moves}. Show a position at most ${MAX_DEPTH} steps in.`));
     if (words(f.caption) > 30) errors.push(where("the caption is too long. Use at most 25 words."));
     errors.push(...[
       ...checkText(f.caption, fens, { maxMoves: 1 }),
@@ -127,6 +130,7 @@ export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts): { 
     return { path, arrows: f.arrows, squares: f.squares, caption: f.caption };
   });
   errors.push(...checkText(draft.idea, fens, { maxMoves: 1 }), ...checkText([draft.hint, draft.question].join("\n"), fens, { maxMoves: 3 }));
+  if (words(draft.rule) > 15) errors.push("The rule is too long to remember. Use one sentence of at most 12 words.");
   if (/\b[a-h][1-8]\b/.test(draft.rule)) errors.push("The rule must not name squares or moves.");
   return errors.length ? { errors } : { explanation: { ...draft, frames } };
 }
@@ -148,8 +152,7 @@ async function askChecked<S, T>(purpose: string, prompt: string, schema: object,
 }
 
 export async function explain(moment: Moment, game: Game): Promise<Explanation> {
-  const seen = await themeCount(game.playerId, moment.facts.theme, game.id);
-  const prompt = `${describeFacts(moment.facts, playerOf(game), seen)}\n\n${EXPLAIN_TASK}`;
+  const prompt = `${describeFacts(moment.facts, playerOf(game))}\n\n${EXPLAIN_TASK}`;
   const explanation = await askChecked("explain", prompt, EXPLAIN_SCHEMA, Draft, (draft) => {
     const r = checkDraft(draft, moment.facts);
     return "explanation" in r ? { ok: r.explanation } : r;
@@ -160,11 +163,14 @@ export async function explain(moment: Moment, game: Game): Promise<Explanation> 
 
 /** Looks at several moments of the same kind and says what connects them. */
 export async function explainPattern(player: Player, theme: Theme, moments: { moment: Moment; game: Game }[], total: number): Promise<PatternNote> {
-  const body = moments.map(({ moment, game }, i) => `MOMENT ${i + 1}\n${describeFacts(moment.facts, playerOf(game), 0)}`).join("\n\n");
+  const body = moments.map(({ moment, game }, i) => `MOMENT ${i + 1}\n${describeFacts(moment.facts, playerOf(game))}`).join("\n\n");
   const fens = moments.flatMap(({ moment }) => knownPositions(moment.facts));
   const prompt = `${body}\n\nThis kind of mistake came up ${total} times in the games that were scanned; these are the most costly.\n\n${PATTERN_TASK}`;
   const note = await askChecked<z.infer<typeof Note>, PatternNote>("pattern", prompt, PATTERN_SCHEMA, Note, (n) => {
     const errors = checkText(Object.values(n).join("\n"), fens, { maxMoves: 0 });
+    for (const [field, limit] of [["insight", 45], ["trigger", 24], ["habit", 16]] as const) {
+      if (words(n[field]) > limit) errors.push(`${field} is too long. Use at most ${limit} words.`);
+    }
     return errors.length ? { errors } : { ok: { ...n, basedOn: moments.length } };
   });
   await saveNote(player.id, theme, note);
@@ -208,7 +214,7 @@ export async function chat(moment: Moment, game: Game, question: string, shownPa
 
   let context = "";
   if (!saved.api.length) {
-    context = `${describeFacts(facts, playerOf(game), await themeCount(game.playerId, facts.theme, game.id))}\n\n`;
+    context = `${describeFacts(facts, playerOf(game))}\n\n`;
     if (moment.explanation) {
       const e = moment.explanation;
       context += `You already told the player this.\nIdea: ${e.idea}\nPictures: ${e.frames.map((f) => f.caption).join(" ")}\nRule: ${e.rule}\nYour question to them: ${e.question}\n\n`;
