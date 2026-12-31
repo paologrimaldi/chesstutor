@@ -1,9 +1,17 @@
 import { describeMove, material, play } from "./position";
 import { settledAt } from "./themes";
-import type { Frame, MomentFacts } from "./types";
+import { themeName, type Frame, type MomentFacts } from "./types";
 
 const lossWords = (points: number) =>
   points >= 9 ? "about a queen" : points >= 5 ? "about a rook" : points >= 3 ? "about a knight or bishop" : points === 2 ? "two pawns" : "a pawn";
+
+/** What to call a moment on screen. Mistakes outside every pattern are described by what they cost. */
+export function momentName(f: MomentFacts): string {
+  if (f.theme !== "other") return themeName(f.theme);
+  const bad = play(f.fenBefore, [f.played, ...f.refutation.moves])!.steps;
+  const lost = material(f.fenBefore, f.side) - material(bad[settledAt(bad)].fen, f.side);
+  return lost >= 1 ? `Loses ${lossWords(lost)}` : f.phase === "opening" ? "Weaker opening move" : "Gives your opponent the better position";
+}
 
 /** Pictures built from the engine's lines alone, shown until the tutor has explained the moment. */
 export function autoFrames(f: MomentFacts): Frame[] {
