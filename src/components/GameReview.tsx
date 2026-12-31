@@ -66,7 +66,7 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
 }
 
 /** One mistake: its pictures, the tutor's explanation and the talk about it. */
-export function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
+export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string; auto?: boolean }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
   const [revealed, setRevealed] = useState(false);
@@ -110,6 +110,9 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item
     try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, {})); go(0); } catch (e) { setError((e as Error).message); }
     setBusy(null);
   }
+  // During a game, asking "why" is already asking for the explanation.
+  const begun = useRef(false);
+  useEffect(() => { if (auto && canAsk && !explanation && !begun.current) { begun.current = true; void explain(); } }, []);
   async function send(e: FormEvent) {
     e.preventDefault();
     const question = text.trim();
@@ -200,7 +203,7 @@ function SideSwitch({ gameId, side }: { gameId: string; side: Side }) {
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   const other = side === "white" ? "black" : "white";
   return (
-    <p className="note side">
+    <p className="note whose">
       Reviewed from {side === "white" ? "White" : "Black"}’s side.{" "}
       <button className="link" disabled={state === "busy"} onClick={async () => {
         setState("busy");

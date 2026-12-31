@@ -26,7 +26,7 @@ export default async function PatternPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <p className="note"><Link href={`/p/${id}`}>Back to {player.name}’s patterns</Link></p>
-      <div className="lesson">
+      <div className="split">
         <Storyboard fen={concept.fen} view={concept.view} frames={concept.frames} />
         <div>
           <h1>{THEMES[theme]}</h1>
