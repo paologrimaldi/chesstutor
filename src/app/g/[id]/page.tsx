@@ -17,7 +17,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   const elo = (n: number | null) => (n ? ` (${n})` : "");
   return (
     <>
-      <p className="note"><Link href={`/p/${game.playerId}`}>Back to all patterns and games</Link></p>
+      <p className="note game-back"><Link href={`/p/${game.playerId}`}>Back to all patterns and games</Link></p>
       <h1 className="game-title">{game.white}{elo(game.whiteElo)} – {game.black}{elo(game.blackElo)}</h1>
       <p className="game-about">{[game.opening, game.speed, game.playedAt?.slice(0, 10), game.result].filter(Boolean).join(", ")}</p>
       {game.graph

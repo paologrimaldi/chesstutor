@@ -30,11 +30,12 @@ button.link { background: none; border: 0; padding: 0; color: var(--action); tex
 .board { width: 100%; aspect-ratio: 1; }
 .home, .lesson { display: grid; gap: 2.5rem; }
 .home h1 { font-size: clamp(2.2rem, 5.5vw, 3.9rem); }
-.storyboard, .moment-board { max-width: 34rem; width: 100%; }
+/* The caption and buttons should fit on the screen below the board. */
+.storyboard, .moment-board { max-width: min(34rem, max(20rem, calc(100svh - 24rem))); width: 100%; }
 .caption { font: 600 1.3rem/1.35 var(--display); min-height: 2.7em; margin: .9rem 0 .75rem; }
-.frame-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.frame-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .steps { display: flex; list-style: none; margin: 0; padding: 0; }
-.steps button { width: 1.75rem; height: 1.75rem; padding: 0; border: .5rem solid transparent; background: var(--line); background-clip: padding-box; border-radius: 50%; }
+.steps button { width: 1.5rem; height: 1.5rem; padding: 0; border: .4rem solid transparent; background: var(--line); background-clip: padding-box; border-radius: 50%; }
 .steps button[aria-current] { background-color: var(--ink); }
 
 .connect { background: var(--card); padding: 1.5rem; margin: 1.75rem 0; }
@@ -69,7 +70,9 @@ th, td { text-align: left; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid
 
 .graph { margin: 2.5rem 0 0; }
 .game-title { font-size: clamp(1.15rem, 2.6vw, 1.7rem); margin: 0 0 .2em; }
-.game-about { color: var(--muted); margin-bottom: .8rem; }
+.game-about { color: var(--muted); margin-bottom: .5rem; }
+.game-back { margin-bottom: .4rem; }
+main:has(.game-title) { padding-top: 0; }
 .seen { font-weight: 400; color: var(--muted); }
 .graph figcaption { color: var(--muted); font-size: .95rem; margin-bottom: .5rem; }
 .graph-area { position: relative; height: 7rem; background: var(--card); }
@@ -96,10 +99,11 @@ th, td { text-align: left; padding: .5rem 1rem .5rem 0; border-bottom: 1px solid
 .chat label { width: 100%; }
 .side { margin-top: 2.5rem; }
 
+@media (max-width: 34rem) { .top { padding-block: .8rem; } .moment-board .caption { font-size: 1.12rem; margin-top: .6rem; } }
 @media (min-width: 34rem) { .fields { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 60rem) {
   .home { grid-template-columns: 1.1fr 1fr; align-items: start; }
-  .lesson, .moment { grid-template-columns: 34rem 1fr; align-items: start; }
+  .lesson, .moment { grid-template-columns: min(34rem, max(20rem, calc(100svh - 24rem))) 1fr; align-items: start; }
   .patterns a { grid-template-columns: 11rem 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

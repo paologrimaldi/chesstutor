@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Path } from "@/lib/types";
 
 export const STEP_MS = 650;
-const shared = (a: Path, b: Path) => { let n = 0; while (n < a.length && a[n] === b[n]) n++; return n; };
+export const shared = (a: Path, b: Path) => { let n = 0; while (n < a.length && a[n] === b[n]) n++; return n; };
 
-/** Follows a path on the board one move at a time, so the player sees how one picture leads to the next. */
-export function useWalk(target: Path): { path: Path; walking: boolean } {
+/** Follows a path on the board one move at a time, so the player sees how one picture leads to the next. Going back is instant. */
+export function useWalk(target: Path, instant: boolean): { path: Path; walking: boolean } {
   const [shown, setShown] = useState(target);
   const latest = useRef(shown);
   latest.current = shown;
@@ -13,7 +13,7 @@ export function useWalk(target: Path): { path: Path; walking: boolean } {
   const key = target.join(" ");
   useEffect(() => {
     let n = shared(latest.current, target);
-    if (target.length - n <= 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(target); return; }
+    if (instant || target.length - n <= 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(target); return; }
     moving.current = true;
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
@@ -27,6 +27,6 @@ export function useWalk(target: Path): { path: Path; walking: boolean } {
   }, [key]);
   // A single move is shown at once: it may be one the player just made.
   const left = target.length - shared(shown, target);
-  const walking = left > 1 || (left === 1 && moving.current);
+  const walking = !instant && (left > 1 || (left === 1 && moving.current));
   return { path: walking ? shown : target, walking };
 }

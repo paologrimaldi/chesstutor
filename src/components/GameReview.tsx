@@ -20,7 +20,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
   // Keep the chosen moment in view without moving the page.
   useEffect(() => {
     const chosen = row.current?.children[current] as HTMLElement | undefined;
-    if (chosen) row.current!.scrollTo({ left: chosen.offsetLeft - 4 });
+    if (chosen) row.current!.scrollTo({ left: chosen.offsetLeft - 56 });
   }, [current]);
   return (
     <>
@@ -77,19 +77,19 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
   const hinting = explanation?.mode === "hint_first" && !revealed;
   const frames = explanation?.frames ?? autoFrames(facts);
   const startView: View = { path: [], arrows: [], squares: [] };
-  const [frame, setFrame] = useState(0);
+  const [{ frame, back }, setFrame] = useState({ frame: 0, back: false });
   /** Set while the board shows something other than the picture story. */
   const [free, setFree] = useState<{ view: View; own: boolean } | null>(null);
   const view = free?.view ?? (hinting ? startView : frames[frame]);
-  const { path, walking } = useWalk(view.path);
+  const { path, walking } = useWalk(view.path, back && !free);
   const fen = play(facts.fenBefore, path)?.fen ?? facts.fenBefore;
   const log = useRef<HTMLDivElement>(null);
   // Start at the last question, so a long answer is read from its beginning.
   useEffect(() => {
     const last = [...(log.current?.querySelectorAll<HTMLElement>(".say.player") ?? [])].at(-1);
     if (last) log.current!.scrollTo({ top: last.offsetTop });
-  }, [entries, busy]);
-  const go = useCallback((i: number) => { setFree(null); setFrame(i); }, []);
+  }, [entries, busy, hinting]);
+  const go = useCallback((i: number) => { setFree(null); setFrame((old) => ({ frame: i, back: i < old.frame })); }, []);
 
   function onMove(from: string, to: string): boolean {
     if (walking) return false;
@@ -170,7 +170,8 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
         {canAsk && (
           <section className="chat" aria-label="Talk about this move">
             <div className="log" ref={log}>
-              {entries.map((e, i) => (
+              {hinting && entries.length > 0 && <p className="note">Your earlier talk about this move is hidden until you look at the answer.</p>}
+              {!hinting && entries.map((e, i) => (
                 <div key={i} className={`say ${e.role}`}>
                   <p>{e.text}</p>
                   {e.role === "tutor" && e.board && <button className="quiet" onClick={() => setFree({ own: false, view: e.board! })}>Show on the board</button>}
