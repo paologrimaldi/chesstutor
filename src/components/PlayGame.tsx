@@ -93,6 +93,7 @@ export function PlayGame({ start, canAsk }: { start: PlayState; canAsk: boolean 
       if (fresh) setState(fresh);
     }
     setOpen(id);
+    window.scrollTo(0, 0);
   }
   async function askHint() {
     setError("");

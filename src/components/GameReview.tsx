@@ -56,7 +56,8 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="half" />
           <polyline points={line} className="line" />
         </svg>
-        {plies.map((ply, n) => (
+        {/* A move that was taken back can lie past the end of the game. */}
+        {plies.map((ply, n) => ply < graph.length && (
           <button key={n} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
             style={{ left: `${(x(ply) / W) * 100}%`, top: `${100 - graph[ply]}%` }} />
         ))}
@@ -69,7 +70,7 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
 export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string; auto?: boolean }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(Boolean(auto));
   const [entries, setEntries] = useState(chat);
   const [busy, setBusy] = useState<"explain" | "chat" | null>(null);
   const [asked, setAsked] = useState("");
@@ -110,7 +111,7 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }
     try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, {})); go(0); } catch (e) { setError((e as Error).message); }
     setBusy(null);
   }
-  // During a game, asking "why" is already asking for the explanation.
+  // During a game, asking "why" is already asking for the explanation, so nothing is held back as a hint.
   const begun = useRef(false);
   useEffect(() => { if (auto && canAsk && !explanation && !begun.current) { begun.current = true; void explain(); } }, []);
   async function send(e: FormEvent) {

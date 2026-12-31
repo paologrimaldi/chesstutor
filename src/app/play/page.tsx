@@ -21,7 +21,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <section className="panel" style={{ marginBottom: "2rem", maxWidth: "42rem" }}>
           <h2>Unfinished games</h2>
           <ul className="plain">{open.slice(0, 5).map(({ game, live }) => (
-            <li key={game.id}><Link href={`/play/${game.id}`}>You as {game.side === "white" ? "White" : "Black"} against level {live.level}</Link> <span className="note">{Math.ceil(live.sans.length / 2)} moves, started {game.playedAt?.slice(0, 10)}</span></li>
+            <li key={game.id}><Link href={`/play/${game.id}`}>You as {game.side === "white" ? "White" : "Black"} against level {live.level}</Link> <span className="note">move {Math.ceil(live.sans.length / 2)}, started {game.playedAt?.slice(0, 10)}</span></li>
           ))}</ul>
         </section>
       )}
