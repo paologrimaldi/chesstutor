@@ -3,7 +3,7 @@ import { namedAt } from "./book";
 import { familyOf, slugOf } from "./names";
 import { pointsFor } from "./patterns";
 import { positionKey } from "./position";
-import { guideFor } from "./openingGuides";
+import { guideBySlug, guideFor } from "./openingGuides";
 import { structureOf, type StructureKey } from "./structures";
 import type { Game, Highlight, Moment, Side } from "./types";
 
@@ -36,6 +36,8 @@ export type OpeningGroup = {
   slug: string; name: string; side: Side; games: number; points: number; scored: number;
   /** The full name reached most often, such as "Italian Game: Giuoco Piano". */
   variation: string;
+  /** Lessons that fit these games, the best fit first. */
+  lessons: string[];
   /** The moves these games share. */
   line: string[]; fen: string;
   course: Course | null;
@@ -71,7 +73,7 @@ export type Repertoire = { games: number; groups: OpeningGroup[]; rare: { name: 
 const g = globalThis as unknown as { __openingSteps?: Map<string, Step[] | null> };
 
 /** The opening moves of a game, or null when it did not start from the normal position. */
-function stepsOf(game: Pick<Game, "id" | "pgn">): Step[] | null {
+export function openingSteps(game: Pick<Game, "id" | "pgn">): Step[] | null {
   const cache = (g.__openingSteps ??= new Map());
   let steps = cache.get(game.id);
   if (steps === undefined) {
@@ -183,7 +185,7 @@ function courseOf(reads: Read[]): Course | null {
   const known = reads.filter((r) => r.game.graph?.[MOVE_25 - 1] !== undefined);
   // Short games count for the opening only, because most of them were decided there.
   const early = reads.filter((r) => r.game.graph?.[MOVE_TEN - 1] !== undefined);
-  if (early.length < 3) return null;
+  if (early.length < 4) return null;
   const mean = (list: Read[], ply: number) => sum(list.map((r) => r.game.graph![Math.min(ply, r.game.graph!.length) - 1])) / list.length;
   const ten = mean(early, MOVE_TEN), later = mean(early, MOVE_25);
   const { points, scored } = shareOf(early);
@@ -198,7 +200,9 @@ function pushOf(reads: Read[], breaks: string[]): OpeningGroup["push"] {
     // Pawn moves that land there, by a push or by a capture, once the first moves are over.
     const made = long.filter((r) => r.steps.some((s, ply) => ply >= 8 && s.piece === "p" && mine(ply, r.game.side) && s.san.replace(/[+#]/g, "") === square));
     const missed = long.filter((r) => !made.includes(r));
-    if (made.length >= 2 && missed.length >= 2) return { square, made: shareOf(made), missed: shareOf(missed) };
+    const did = shareOf(made), not = shareOf(missed);
+    // A small difference between a few games says nothing.
+    if (did.scored >= 3 && not.scored >= 3 && Math.abs(did.points / did.scored - not.points / not.scored) >= 0.2) return { square, made: did, missed: not };
   }
   return null;
 }
@@ -292,7 +296,7 @@ function findHabits(reads: Read[]): Habit[] {
 
 export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repertoire {
   const reads: Read[] = games.flatMap((game) => {
-    const steps = stepsOf(game);
+    const steps = openingSteps(game);
     return steps ? [{ game, steps, points: pointsFor(game), name: nameOf(steps) }] : [];
   });
   const byId = new Map(moments.map((m) => [m.id, m]));
@@ -307,13 +311,18 @@ export function buildRepertoire(games: OpeningGame[], moments: Moment[]): Repert
     const { side } = list[0].game;
     const name = familyOf(list[0].name);
     if (list.length < 2) { rare.push({ name, side, games: list.length }); continue; }
+    const fits = new Map<string, number>();
+    for (const read of list) { const l = guideFor(read.name); if (l) fits.set(l.slug, (fits.get(l.slug) ?? 0) + 1); }
+    // A lesson for a variation teaches more about these games than one for the whole opening.
+    const special = ([slug, n]: [string, number]) => Number(n >= 2 && guideBySlug(slug)!.covers.some((c) => c.includes(":")));
+    const lessons = [...fits].sort((a, b) => special(b) - special(a) || b[1] - a[1]).map(([l]) => l);
     const slips = findSlips(list, byId);
     const line = sharedLine(list);
     const variation = mostCommon(list.map((r) => r.name));
     groups.push({
-      slug, name, side, ...shareOf(list), variation,
+      slug, name, side, ...shareOf(list), variation, lessons,
       line: line.map((s) => s.san), fen: line.at(-1)?.after ?? new Chess().fen(),
-      course: courseOf(list), push: pushOf(list, guideFor(variation)?.[side].plan.breaks ?? []),
+      course: courseOf(list), push: pushOf(list, (lessons[0] && guideBySlug(lessons[0])?.[side].plan.breaks) || []),
       repeated: slips.filter((s) => s.times >= 2), single: slips.filter((s) => s.times < 2),
       fork: findFork(list), gameIds: list.map((r) => r.game.id),
     });
@@ -327,7 +336,7 @@ export function ownMoves(games: OpeningGame[], fen: string): Reply[] {
   const key = positionKey(fen);
   const out = new Map<string, Reply>();
   for (const game of games) {
-    const step = stepsOf(game)?.find((s) => s.key === key);
+    const step = openingSteps(game)?.find((s) => s.key === key);
     if (!step) continue;
     const r = out.get(step.san) ?? { san: step.san, games: 0, points: 0, scored: 0 };
     const points = pointsFor(game);

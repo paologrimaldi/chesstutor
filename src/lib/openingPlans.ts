@@ -33,6 +33,9 @@ const KG = "e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4 Nxd5 O-O Be7 d4 O-O Bxd5 Qxd5 Bxf4
 const PE = "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4";
 const PH = "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7 Be2 O-O O-O Re8";
 const PI = "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4";
+const SE = "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O", SQ = "e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 d5 exd5 exd5 Bb3 Be7";
+const AL = "e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6", FX = "e4 e6 d4 d5 exd5 exd5", CX = "e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4";
+const PZ = "e4 e5 Nf3 Nc6 c3", BO = "e4 e5 Bc4 Nf6 d3", BE = "d4 c5 d5 d6 e4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O";
 const QH = "e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 Ne2 Bg7";
 
 export const PLANS: Record<string, Record<Side, RawPlan>> = {
@@ -257,4 +260,92 @@ export const PLANS: Record<string, Record<Side, RawPlan>> = {
         [`${QH} d3 Na5`, "+a5c4", "The c4 bishop is White's only attacking piece. Trade your knight for it and the danger is over."],
         [`${QH} d3 d6 Nbc3 Bg4 Qg3`, "+g4e2 +c6d4", "Win another move on the queen. The knight can now settle on d4, where no pawn can quickly drive it off."],
       ], trade: "Your knight for the c4 bishop is always a good deal here.", breaks: ["d5"] } },
+  "sicilian-with-e6": {
+    white: { aim: "Black kept the centre flexible but gave up control of d6 and the dark squares around it. Take space on the king's side before Black gets d5 in.",
+      shots: [
+        [`${SE} Bb4 f3`, "+f3e4 !b4c3", "Black's idea is to remove the knight that guards e4. Your f-pawn takes over that job, so the threat is gone."],
+        [`${SE} Bb4 f3 O-O g4`, "+g4g5 f6", "Same recipe as against other Sicilians: chase the f6 knight, and d5 stops working for Black."],
+      ], trade: "Trade your knight on d4 only when Black's recapture weakens d6 or the c-file. The dark bishop is precious: Black's dark squares are thin.", breaks: ["g4", "e5", "f4"] },
+    black: { aim: "Your whole setup waits for one push: d5. Everything before it, the c7 queen, the b4 bishop, the knight on f6, is about making e4 too weak to stop it.",
+      shots: [
+        [`${SE} Bb4`, "+b4c3 c3e4", "This pin is not about doubling pawns. It removes the only piece that guards e4 and d5 at the same time."],
+        [`${SE} Bb4 f3 Ne5`, "+e5c4 c4", "White answered with a pawn, which leaves dark squares behind it. Your knight goes to c4 and asks queen and bishop to choose."],
+      ], trade: "Give the b4 bishop for the c3 knight only if you gain e4 or d5 at once. Otherwise you miss it on the dark squares.", breaks: ["d5", "b5"] } },
+  "quiet-sicilian": {
+    white: { aim: "Without d4 you have no lead in development, so do not attack as if you had one. Your target is Black's centre once it advances: pressure d5 with pieces.",
+      shots: [
+        [`${SQ} Bg5 O-O Nc3`, "+b3d5 +c3d5 +g5f6", "Black pushed to d5, and that pawn now needs care. Knight and bishop hit it, and the pin removes one guard."],
+        [`${SQ} Re1 O-O Bg5`, "+e1e7 +g5f6", "Your rook takes the open file first. Black's pieces are tied to small defensive jobs."],
+      ], trade: "The b3 bishop decides this position. If Black pushes on to c4 or d4, make sure it does not get buried.", breaks: ["d4", "f4"] },
+    black: { aim: "White did not challenge you, so you may take the centre yourself. The e6 pawn blunts the bishop on c4, and d5 then wins time on it.",
+      shots: [
+        ["e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 d5", "+d5c4 +d5e4", "This is the whole point of e6. White spent moves on a bishop that you now chase."],
+        [`${SQ} h3 O-O Re1 h6`, "c5 d5", "You own the space. Two pawns side by side control the centre, and the small h-pawn move stops the annoying pin."],
+      ], trade: "Trade White's b3 bishop if it lets you, with a knight on a5. After that, nobody attacks d5.", breaks: ["d5", "b5", "d4"] } },
+  "sicilian-alapin": {
+    white: { aim: "You get a real centre, sometimes with a lone d-pawn. The price is that c3 is taken, so your knight develops late.",
+      shots: [
+        [`${AL} Bc4 Nb6 Bb5`, "+b5c6 +d4e5", "The bishop spent two moves, but so did the knight. Now you remove a piece that attacks your centre."],
+        [`${AL} Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7 Nxd7 Qxd7 Nc3`, "d4 +b5c6", "You have a lone d-pawn, two bishops and quick play. Push to d5 as soon as Black cannot stop it."],
+      ], trade: "Keep the pair of bishops when you get them. With an isolated pawn you want activity, not exchanges.", breaks: ["d4", "d5"] },
+    black: { aim: "White's centre is big but young. Hit e5 with the d-pawn before White has castled, then block the pawn that stays on d4.",
+      shots: [
+        [AL, "+d6e5 +c6e5", "Two attackers against e5. White must trade or fall behind in development."],
+        [`${AL} Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7`, "!b5c6 d4", "Offer trades. Each one makes White's pawn on d4 a little weaker."],
+      ], trade: "Trade minor pieces, and keep a knight that can sit on d5.", breaks: ["d6", "d5", "e6"] } },
+  "french-exchange": {
+    white: { aim: "The structure is symmetrical, so a small imbalance is worth a lot. Decide early: quick c4 and an active lone pawn, or a slow fight for e5 and the e-file.",
+      shots: [
+        [`${FX} Nf3 Nf6 Bd3 Bd6 O-O O-O c4 dxc4 Bxc4`, "d4 f3e5 +c4f7", "You accept a lone pawn, and in return every piece has an open road. Your knight is heading for e5."],
+        [`${FX} Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4 Nbd2 Nbd7 c3 c6 Qc2`, "+d3h7 +d2f1", "The slow way: queen and bishop share one diagonal, aimed at h7. The knight leaves by f1 for e3, where it hits g4 and d5."],
+      ], trade: "Avoid mass trades on the e-file if you want to win. If Black pins the f3 knight, the route by f1 to e3 or g3 breaks it.", breaks: ["c4"] },
+    black: { aim: "White gave you what the French usually denies: a free light bishop. Use it actively, and castle on the long side if you want to play for a win.",
+      shots: [
+        [`${FX} Bd3 Nc6 Nf3 Bd6 O-O Nge7`, "+c8g4 +e7f5", "The knight goes to e7 on purpose. White can't pin it well there, and your queen's path towards the king's side stays open."],
+        [`${FX} Bd3 Nc6 Nf3 Bd6 O-O Nge7 c3 Bg4 Re1 Qd7`, "+g4f3 c8", "You can castle long next. With kings on opposite sides, the symmetry is gone and your h-pawn becomes a weapon."],
+      ], trade: "Trade White's d3 bishop, from f5. It is the only piece that attacks your king.", breaks: ["c5", "f6"] } },
+  "caro-kann-exchange": {
+    white: { aim: "White has the half-open e-file and e5, Black the half-open c-file. Your play is on the king's side. Do not wait for Black's queenside pawns.",
+      shots: [
+        [CX, "+d3f5 +f4e5", "Your bishops stop Black's from reaching f5 and control e5. That square is your base."],
+        [`${CX} Bg4 Qb3 Qd7 Nd2 e6 Ngf3 Bxf3 Nxf3 Bd6 Bxd6 Qxd6 O-O O-O`, "+f3e5 f2f4", "Put your knight in the middle at e5 and back it with the f-pawn. Then a rook can swing across the third row."],
+      ], trade: "Trading dark bishops is fine because e5 becomes yours. Keep the d3 bishop: it aims at h7.", breaks: ["f4", "c4"] },
+    black: { aim: "You have two queenside pawns against three, and that is an attacking advantage. March the b-pawn to b4 to break c3, exactly like White does in the Queen's Gambit.",
+      shots: [
+        [`${CX} Bg4 Qb3 Qd7 Nd2 e6 Ngf3 Bxf3 Nxf3 Bd6 Bxd6 Qxd6 O-O O-O`, "b7b5 c3", "This is the starting point of the minority attack. White's c3 pawn is the target, although it looks safe today."],
+        [`${CX} Bg4 Qb3 Qd7 Nd2 e6 Ngf3 Bxf3 Nxf3 Bd6 Bxd6 Qxd6 O-O O-O Rae1 Rab8`, "+b8 b7b5", "Rook first, pawn second. When the pawn gets to b4, White ends up with a weak pawn on c3 or d4."],
+      ], trade: "Trade your light bishop for the f3 knight or the d3 bishop. Both of them fight for e5 and your king.", breaks: ["b5", "b4", "e5"] } },
+  "ponziani-opening": {
+    white: { aim: "You spend a move on c3 to get two centre pawns. That only pays if you answer Black's counterattack by pushing, not by taking back.",
+      shots: [
+        [`${PZ} Nf6 d4 exd4 e5`, "+e5f6 d4", "Do not take back on d4 yet: e4 hangs. Push first, and the knight has to move before you win the pawn back."],
+        [`${PZ} Nf6 d4 exd4 e5 Nd5 cxd4`, "+d4 +e5 b1c3", "Now take back. Your two pawns stand side by side and your knight finally gets the c3 square."],
+      ], trade: "Trade a knight for the one on d5 when you can. It is the piece that blocks your centre.", breaks: ["d4", "d5"] },
+    black: { aim: "The pawn on c3 takes away White's best knight square, so White controls d5 and e4 badly. Strike there at once.",
+      shots: [
+        [`${PZ} d5`, "+d5e4 c3", "In most openings White answers this push by bringing a knight to c3. Here a pawn stands in its way."],
+        [`${PZ} Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6`, "+g6e5 +e4", "Your knight comes round to challenge the one on e5. Material is level and White's lead is small."],
+      ], trade: "Trade White's e5 knight. Without it the advanced d-pawn is more of a target than a threat.", breaks: ["d5", "d6"] } },
+  "bishops-opening": {
+    white: { aim: "You keep the f-pawn free by leaving the g1 knight at home for a moment. Choose between the f4 push and a quiet Italian where you skipped some of Black's options.",
+      shots: [
+        [`${BO} Bc5 Nc3 d6 f4`, "+f4e5 f1", "Because the knight is not on f3 yet, the f-pawn can go. If Black takes, your bishop takes back and the f-file opens."],
+        [`${BO} c6 Nf3 d5 Bb3 Bd6 exd5 cxd5 O-O O-O Bg5`, "+g5f6 +b3d5", "Black built a big centre quickly. It needs guards, so attack the guards: the f6 knight first."],
+      ], trade: "The bishop on b3 is your long-term asset against d5. Let the other one go for the f6 knight if that wins d5.", breaks: ["f4", "d4"] },
+    black: { aim: "White delayed the fight for the centre, so you can take it with c6 and d5. After that, know which of your two centre pawns is loose.",
+      shots: [
+        [`${BO} c6 Nf3 d5 Bb3 Bd6`, "+d5e4 +d6e5", "You have the centre with gain of time. The bishop does a humble job on d6, because e5 is the pawn White will attack."],
+        [`${BO} c6 Nf3 d5 Bb3 Bd6 exd5 Nxd5 O-O O-O`, "+d5f4 e5", "Taking back with the knight avoids a loose d-pawn, and f4 is a fine square for it."],
+      ], trade: "Trade White's light bishop from e6 if the chance comes. Your centre is then safe.", breaks: ["d5"] } },
+  "benoni-defense": {
+    white: { aim: "Your d5 pawn takes the best squares from Black's pieces. The follow-up is a knight on c4 and, when it is ready, e5.",
+      shots: [
+        [`${BE} O-O Na6 Nd2`, "+d2c4 d6", "The knight has done its job on f3. From c4 it attacks d6 and supports the push to e5."],
+        [`${BE} O-O Na6 Nd2 Nc7 a4`, "+a4b5 +c3b5", "Black wants the push to b5. Stop it first. With no queenside play, Black just has less room."],
+      ], trade: "Avoid trades: Black is the one who is short of squares.", breaks: ["e5", "f4", "a5"] },
+    black: { aim: "You gave White space to get a target and the long diagonal. Your two pushes are b5 and e6. If you play neither, you will be squeezed.",
+      shots: [
+        [`${BE} O-O Na6 h3 Nc7`, "+c7b5 b7b5 e7e6", "This odd-looking knight supports both of your pushes. White cannot stop them both for long."],
+        [`${BE} O-O Na6 h3 Nc7 a4 b6 Re1 e6`, "+e6d5 +c7d5", "The b-push was stopped, so open the centre. When pawns come off on d5, the rook on f8 goes to the e-file."],
+      ], trade: "Trade your light bishop for the f3 knight. It has few good squares, and that knight wants c4.", breaks: ["b5", "e6"] } },
 };

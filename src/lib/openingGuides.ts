@@ -265,7 +265,7 @@ export const GUIDES: Guide[] = [
       f(`${PI} Nf3 Bg7`, "+g7", "Your bishop hides behind the knight for now. Once it moves, the bishop hits d4."),
       f(`${PI} Nf3 Bg7 Be2 O-O O-O c6`, "+c6 b7b5", "King first. Then small pawn moves give your pieces room."),
     ] }),
-  guide("Early queen attack", ["King's Pawn Game: Wayward Queen Attack", "Bishop's Opening: Scholar", "King's Pawn Game"], "White brings the queen out on move two and hopes for a quick mate on f7.", QH,
+  guide("Early queen attack", ["King's Pawn Game: Wayward Queen Attack", "King's Pawn Game"], "White brings the queen out on move two and hopes for a quick mate on f7.", QH,
     { rule: "The queen came out alone. Bring her friends quickly.", frames: [
       f(QH, "h5e5 h5f7", "Your queen attacks a pawn and looks at f7. A prepared opponent will chase her."),
       f(`${QH} Nc6 Bc4 g6 Qf3 Nf6 Ne2`, "+e2 +c4", "The mate is stopped, so switch plans: knights out and castle."),
@@ -279,6 +279,83 @@ export const GUIDES: Guide[] = [
       f(`${QH} Nc6 Bc4`, "!h5f7 !c4f7", "Two white pieces aim at the same pawn."),
       f(`${QH} Nc6 Bc4 Nf6`, "!f6", "Attacking the queen feels right, but she does not have to run."),
       f(`${QH} Nc6 Bc4 Nf6 Qxf7#`, "!f7 !c4f7", "Checkmate. The bishop guards the queen, so the king cannot take her."),
+    ] }),
+  guide("Sicilian with e6", ["Sicilian Defense: French Variation", "Sicilian Defense: Kan", "Sicilian Defense: Taimanov", "Sicilian Defense: Paulsen", "Sicilian Defense: Four Knights", "Sicilian Defense: Pin", "Sicilian Defense: Scheveningen"], "Black keeps the centre pawns low and flexible, and saves the push to d5 for the right moment.", "e4 c5 Nf3 e6",
+    { rule: "Look at d6 before anything else.", frames: [
+      f("e4 c5 Nf3 e6 d4 cxd4 Nxd4", "+d4b5 d6", "Black's e-pawn has moved, so no pawn guards d6 any more. Your knight can go to b5 and look at it."),
+      f("e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3", "+d3e4 c2c4", "If Black stops the jump, your c-pawn is still free. Push it to take d5 and b5 away for good."),
+    ] },
+    { rule: "Keep knights off b5, and save d5 for when it works.", frames: [
+      f("e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6", "+a6b5", "One small move guards b5, so no knight can reach d6 from there."),
+      f("e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 Bb4", "+b4c3 +f6e4", "The more active way: pin the knight that guards e4, and attack that pawn."),
+    ] }),
+  guide("Quiet Sicilian", ["Sicilian Defense: Bowdler Attack", "Sicilian Defense: Old Sicilian", "Sicilian Defense: Closed", "Sicilian Defense: McDonnell Attack", "Sicilian Defense: Grand Prix"], "White leaves the centre closed for now. Black gets time to build one.", "e4 c5 Nf3 Nc6 Bc4",
+    { rule: "Give the bishop a way back before it is chased.", frames: [
+      f("e4 c5 Nf3 Nc6 Bc4", "c4f7 !c4", "This bishop aims at f7, but one small pawn move by Black shuts it out."),
+      f("e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 d5 exd5 exd5 Bb3", "+b3d5", "When the centre opens, step back to b3. From here it attacks d5 and is hard to trade."),
+    ] },
+    { rule: "Shut the bishop out with e6, then chase it with d5.", frames: [
+      f("e4 c5 Nf3 Nc6 Bc4 e6", "+e6d5 !c4", "The bishop now looks at a wall."),
+      f("e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 d5", "+d5c4 +d5e4", "And this gains a move while you take the centre."),
+    ] }),
+  guide("Sicilian Alapin", ["Sicilian Defense: Alapin", "Sicilian Defense: Smith-Morra Gambit Declined"], "White prepares d4 with a pawn, to keep two pawns in the centre.", "e4 c5 c3",
+    { rule: "When the knight attacks e4, push past it.", frames: [
+      f("e4 c5 c3", "c3d4", "If Black trades on d4, you take back with a pawn and own the centre."),
+      f("e4 c5 c3 Nf6 e5 Nd5 d4", "+d4c5 +e5", "You gained space on the knight. Now build the centre behind it."),
+    ] },
+    { rule: "The c3 pawn blocks White's knight, so your queen can come out.", frames: [
+      f("e4 c5 c3 d5 exd5 Qxd5", "+d5 c3", "Early queen moves are usually risky. Here no knight can attack her from c3."),
+      f("e4 c5 c3 Nf6 e5 Nd5", "+d5", "The other way: let White push, and then attack the pawn that went too far."),
+    ] }),
+  guide("French Exchange", ["French Defense: Exchange Variation"], "White trades in the centre at once. It is calm, but only if both sides want it to be.", "e4 e6 d4 d5 exd5 exd5",
+    { rule: "In a mirror position, the first active move counts.", frames: [
+      f("e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3", "+f3e5 +d3h7", "Bring the bishop to its best diagonal and look at e5."),
+      f("e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5", "+g5f6 f6d5", "You are the first to pin. Black has to spend time on the f6 knight."),
+    ] },
+    { rule: "Your light bishop is free now. Use it first.", frames: [
+      f("e4 e6 d4 d5 exd5 exd5", "+c8f5 +c8g4", "The trade opened the diagonal your bishop normally misses in the French."),
+      f("e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O", "+c8g4 +d6h2", "Everything White has, you have too. Next you pin the knight or look at h2."),
+    ] }),
+  guide("Caro-Kann Exchange", ["Caro-Kann Defense: Exchange Variation"], "White trades on d5 and plays for the e5 square. Black plays on the c-file.", "e4 c6 d4 d5 exd5 cxd5",
+    { rule: "Take f5 away from Black's bishop, then take e5.", frames: [
+      f("e4 c6 d4 d5 exd5 cxd5 Bd3", "+d3f5", "This stops Black's bishop from reaching its favourite square."),
+      f("e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4", "+c3d4 +f4e5", "Hold d4 with a pawn and control e5 with the bishop. Your knights come next."),
+    ] },
+    { rule: "Trade light bishops or get yours out early.", frames: [
+      f("e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6", "+c6d4", "Attack d4 first. White has to answer with the c-pawn."),
+      f("e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4 Bg4", "+g4 !d3f5", "f5 is taken away, so your bishop goes to g4 before you play the e-pawn."),
+    ] }),
+  guide("Ponziani Opening", ["Ponziani Opening"], "White prepares d4 with a pawn move. It gives a big centre, and Black an early chance to hit back.", "e4 e5 Nf3 Nc6 c3",
+    { rule: "When the centre is attacked, push first and take back later.", frames: [
+      f("e4 e5 Nf3 Nc6 c3", "c3d4", "The plan is to push to d4 and have another pawn ready to take back."),
+      f("e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5", "+d5c6 !e4", "Do not worry about e4. Your pawn chases one knight, and the other one stands loose."),
+    ] },
+    { rule: "Hit e4 before White's centre is ready.", frames: [
+      f("e4 e5 Nf3 Nc6 c3 Nf6", "+f6e4", "White's last move did not guard e4, so attack it."),
+      f("e4 e5 Nf3 Nc6 c3 d5", "+d5e4 c3", "Or strike with the pawn. White's knight cannot come to c3, because a pawn stands there."),
+    ] }),
+  guide("Bishop's Opening", ["Bishop's Opening"], "White brings the bishop out first and keeps the f-pawn free.", "e4 e5 Bc4",
+    { rule: "Guard e4 with the d-pawn, then choose your plan.", frames: [
+      f("e4 e5 Bc4", "+c4f7 f2f4", "The bishop comes first, so the f-pawn can still move."),
+      f("e4 e5 Bc4 Nf6 d3", "+d3e4 c1", "Guard e4 with a pawn. You also open the way for your other bishop."),
+    ] },
+    { rule: "Take the centre with c6 and d5.", frames: [
+      f("e4 e5 Bc4 Nf6", "+f6e4", "Come out with an attack. White must guard e4 before doing anything else."),
+      f("e4 e5 Bc4 Nf6 d3 c6", "+c6d5 d7d5", "Your c-pawn supports the push to d5, which will chase the bishop."),
+    ] }),
+  guide("Benoni Defense", ["Benoni Defense"], "Black hits d4 from the side at once. White can push past or take.", "d4 c5",
+    { rule: "Push past and enjoy the space.", frames: [
+      f("d4 c5 d5", "+d5e6 +d5c6", "Your pawn takes two good squares from the black pieces."),
+      f("d4 c5 d5 d6 e4 Nf6 Nc3 g6 Nf3 Bg7", "+d5 +e4 +c3e4", "Build behind it. You have more room on the whole board."),
+    ] },
+    { rule: "If White takes on c5, do not hurry. It comes back.", frames: [
+      f("d4 c5 dxc5 e6", "+f8c5", "Your bishop already attacks the pawn, and it develops when it takes."),
+      f("d4 c5 d5 d6 e4 Nf6 Nc3 g6 Nf3 Bg7", "+g7 c5", "If White pushes, aim your bishop down the long diagonal and prepare a push of the b-pawn."),
+    ] },
+    { who: "white", title: "Holding on to the c5 pawn", move: 4, frames: [
+      f("d4 c5 dxc5 e6 b4", "b4c5", "White guards the extra pawn. It looks solid."),
+      f("d4 c5 dxc5 e6 b4 a5 c3 axb4 cxb4", "b4 a1", "Black chips away, and the long diagonal to White's rook falls open."),
+      f("d4 c5 dxc5 e6 b4 a5 c3 axb4 cxb4 Qf6", "+f6a1", "The queen looks straight at the rook in the corner. White loses a whole piece or more."),
     ] }),
 ];
 

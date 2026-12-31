@@ -52,7 +52,7 @@ const SHAPES = {
   },
   benoni: {
     name: "Benoni structure",
-    what: "White has an extra centre pawn, with d5 and e4 against d6 and c5. Black has the extra pawn on the queen's side and an open e-file.",
+    what: "White has a pawn on d5 against black pawns on d6 and c5. White has more space in the centre. Black has the extra pawn on the queen's side and an open e-file.",
     owner: { aim: "Prepare the push to {e5}. If it works, your centre rolls. A knight on {c4} hits {d6} and supports it.", pieces: "Keep a knight for {c4}. Trading queens takes the sting out of your centre.", avoid: "Letting Black's b-pawn run freely. Stop it with your a-pawn first.", breaks: ["e5", "f4"] },
     other: { aim: "Push the b-pawn to {b5} and use the e-file to hold back {e5}. Your majority wins endings.", pieces: "Trade a pair of knights, and your light bishop for a knight that eyes {c4}.", avoid: "Passive waiting. With less space, you need the b-pawn moving.", breaks: ["b5", "f5"] },
   },
@@ -110,6 +110,24 @@ const SHAPES = {
     owner: { aim: "Guard {e4} well and use {d5} and {f5} for your knights. The push to {e5} opens the game when Black is tied up.", pieces: "Avoid trades. The side with more room wants more pieces on.", avoid: "Pushing {f4} before {e4} is safe.", breaks: ["e5", "f4"] },
     other: { aim: "Pile up on {e4} with rook and knights, and prepare the push to {d5}. It frees everything at once.", pieces: "Trade knights. Put a knight on {c5} or {e5}, where it also watches {e4}.", avoid: "Passive guarding of {d6}. It becomes weak only if you stop making threats.", breaks: ["d5", "c5", "f5"] },
   },
+  quiet_sicilian: {
+    name: "Quiet Sicilian centre",
+    what: "Black has a pawn on c5, and White has e4 but has not pushed the d-pawn to d4. Nobody has claimed the centre yet, so the side that does it well gets the better game.",
+    owner: { aim: "Choose between the push to {d4}, usually prepared by {c3}, and a king's side attack with the push to {f4}. Do one of them before Black gets {d5}.", pieces: "A bishop on {c4} hits a wall once Black has a pawn on {e6}. On {g2} or {b5} it often does more.", avoid: "Developing without a pawn plan. If the f-pawn and the d-pawn both stay home, Black simply takes over.", breaks: ["d4", "f4"] },
+    other: { aim: "Push to {d5}, supported by the pawn on {e6}. It gains time on a bishop on {c4} and gives you the centre White left empty.", pieces: "Your light bishop belongs on {b7} after the push to {b5}. The knights go to {c6} and {f6}, or {e7} if White threatens to push to {e5}.", avoid: "Setting up slowly with {d6} and {e6} and nothing else. You have earned more than that here.", breaks: ["d5", "b5"] },
+  },
+  wedge: {
+    name: "White pawn wedge on e5",
+    what: "White's pawn on e5 faces a black pawn on e6, and Black has no pawn on d5. The wedge takes f6 away from Black's knight and leaves a hole on d6.",
+    owner: { aim: "Use the squares the wedge gives you: a knight by {e4} to {d6}, and attacking pieces near the king that no longer has a knight on {f6}.", pieces: "Trade dark bishops. The hole on {d6} is then yours for good.", avoid: "Letting the pawn be traded for nothing. Keep a piece ready to take back on {e5}.", breaks: ["f5", "c4"] },
+    other: { aim: "Remove the wedge with the push to {d6} or {f6}, or make it a target with a bishop on {b7} and a knight on {c6}.", pieces: "A knight on {d5} is excellent, because no black pawn blocks the file and few white pawns can chase it.", avoid: "Leaving the d-pawn at home. While it stands on {d7}, your queen's side cannot develop.", breaks: ["d6", "f6", "d5"] },
+  },
+  full_centre: {
+    name: "White's full pawn centre",
+    what: "White has pawns on d4 and e4, and Black has not challenged them with a pawn on d5 or e5. White has the space, Black has targets.",
+    owner: { aim: "Keep both pawns side by side and guarded. Finish developing, and advance one of them only when it forces something.", pieces: "Knights belong on {c3} and {f3}, and rooks behind the centre pawns.", avoid: "Pushing early because you can. Each advance leaves squares behind it that Black is waiting for.", breaks: ["e5", "d5"] },
+    other: { aim: "Hit the centre while White is still developing, with the push to {c5}, {d5} or {e5}. Pick the one your pieces support.", pieces: "Bishops on {g7} or {b7} and a pin on the {f3} knight make {d4} and {e4} hard to hold.", avoid: "Making small waiting moves. If the centre is not challenged by move ten, you are simply worse.", breaks: ["c5", "d5", "e5"] },
+  },
   open_centre: {
     name: "Open centre",
     what: "The centre pawns are almost all gone. Lines are open, so quick development, king safety and active rooks count more than pawns.",
@@ -147,9 +165,9 @@ export function structureOf(fen: string): Structure | null {
 
   if (w("d5", "e4") && b("d6", "e5")) return is("kings_indian");
   if (w("d4", "e5") && b("d5", "e6")) return is("french_chain");
-  if (w("d5", "e4") && b("d6", "c5") && !bf("e")) return is("benoni");
-  if (wf("d") && !wf("c") && !wf("e") && !bf("d")) return is("isolani");
-  if (bf("d") && !bf("c") && !bf("e") && !wf("d")) return is("isolani", "black");
+  if (w("d5") && b("d6", "c5") && !bf("e")) return is("benoni");
+  if (wf("d") && !wf("c") && !wf("e") && !b("d5")) return is("isolani");
+  if (bf("d") && !bf("c") && !bf("e") && !w("d4")) return is("isolani", "black");
   if (w("c4", "d4") && !wf("b") && !wf("e") && !bf("d")) return is("hanging");
   if (b("c5", "d5") && !bf("b") && !bf("e") && !wf("d")) return is("hanging", "black");
   if (w("d4") && b("d5")) {
@@ -167,6 +185,9 @@ export function structureOf(fen: string): Structure | null {
     if (b("d6") && !bf("e")) return is("space_edge");
   }
   if (w("e4") && b("e5") && (w("d3") || w("d2")) && (b("d6") || b("d7"))) return is("slow_e4e5");
+  if (w("e4") && (w("d3") || w("d2")) && b("c5") && bf("e") && !b("e5")) return is("quiet_sicilian");
+  if (w("e5") && b("e6") && !b("d5")) return is("wedge");
+  if (w("d4", "e4") && !b("d5") && !b("e5")) return is("full_centre");
   if ([wf("d"), wf("e"), bf("d"), bf("e")].filter(Boolean).length <= 1) return is("open_centre");
   return null;
 }

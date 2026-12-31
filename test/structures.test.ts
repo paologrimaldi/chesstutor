@@ -23,6 +23,9 @@ it.each([
   ["e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6", "slow_e4e5", "white"],
   ["e4 e6 d4 d5 exd5 exd5", "symmetrical", "white"],
   ["e4 e5 Nf3 d6 d4 exd4 Nxd4", "space_edge", "white"],
+  ["e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 Be7", "quiet_sicilian", "white"],
+  ["e4 e6 Nc3 Bb4 e5", "wedge", "white"],
+  ["e4 b6 d4 Bb7 Nc3 e6", "full_centre", "white"],
 ])("%s is %s", (moves, key, owner) => {
   expect(after(moves)).toMatchObject({ key, owner });
 });
