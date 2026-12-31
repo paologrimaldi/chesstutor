@@ -4,16 +4,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { post } from "@/lib/client";
 import { moveLabel, play } from "@/lib/position";
-import { autoFrames, momentName } from "@/lib/storyboard";
-import { themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
+import { autoFrames, momentName, sceneOf } from "@/lib/storyboard";
+import { INSIGHTS, themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Scene, type Side } from "@/lib/types";
 import { Board } from "./Board";
 import { FrameControls } from "./Storyboard";
 import { useWalk } from "./useWalk";
 
 type Item = { moment: Moment; chat: ChatEntry[] };
-type View = { path: Path; arrows: Arrow[]; squares: Highlight[] };
+type View = { path: Path; arrows: Arrow[]; squares: Highlight[] } & Scene;
 
-export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null }) {
+export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null; fixedSide?: boolean }) {
   const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
   const item = props.items[current];
   const row = useRef<HTMLElement>(null);
@@ -37,7 +37,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
         </>
       ) : <p className="empty">No costly mistakes in this game. Every move you made kept your chances within a few percent of the best one.</p>}
       <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
-      <SideSwitch gameId={props.gameId} side={props.side} />
+      {!props.fixedSide && <SideSwitch gameId={props.gameId} side={props.side} />}
     </>
   );
 }
@@ -56,8 +56,9 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="half" />
           <polyline points={line} className="line" />
         </svg>
-        {plies.map((ply, n) => (
-          <button key={ply} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
+        {/* A move that was taken back can lie past the end of the game. */}
+        {plies.map((ply, n) => ply < graph.length && (
+          <button key={n} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
             style={{ left: `${(x(ply) / W) * 100}%`, top: `${100 - graph[ply]}%` }} />
         ))}
       </div>
@@ -65,10 +66,11 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
   );
 }
 
-function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
+/** One mistake: its pictures, the tutor's explanation and the talk about it. */
+export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string; auto?: boolean }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(Boolean(auto));
   const [entries, setEntries] = useState(chat);
   const [busy, setBusy] = useState<"explain" | "chat" | null>(null);
   const [asked, setAsked] = useState("");
@@ -79,7 +81,7 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
   const startView: View = { path: [], arrows: [], squares: [] };
   const [{ frame, back }, setFrame] = useState({ frame: 0, back: false });
   /** Set while the board shows something other than the picture story. */
-  const [free, setFree] = useState<{ view: View; own: boolean } | null>(null);
+  const [free, setFree] = useState<{ view: View; own: boolean; insight?: number } | null>(null);
   const view = free?.view ?? (hinting ? startView : frames[frame]);
   const { path, walking } = useWalk(view.path, back && !free);
   const fen = play(facts.fenBefore, path)?.fen ?? facts.fenBefore;
@@ -103,12 +105,15 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
     }
     return false;
   }
-  async function explain() {
+  async function explain(again = false) {
     setBusy("explain");
     setError("");
-    try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, {})); go(0); } catch (e) { setError((e as Error).message); }
+    try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, { again })); go(0); } catch (e) { setError((e as Error).message); }
     setBusy(null);
   }
+  // During a game, asking "why" is already asking for the explanation, so nothing is held back as a hint.
+  const begun = useRef(false);
+  useEffect(() => { if (auto && canAsk && !explanation && !begun.current) { begun.current = true; void explain(); } }, []);
   async function send(e: FormEvent) {
     e.preventDefault();
     const question = text.trim();
@@ -134,10 +139,10 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
   return (
     <div className="moment">
       <div className="moment-board">
-        <Board fen={fen} view={side} arrows={walking ? [] : view.arrows} squares={walking ? [] : view.squares} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
+        <Board fen={fen} view={side} arrows={walking ? [] : view.arrows} squares={walking ? [] : view.squares} {...sceneOf(walking ? null : view)} label="The position being explained. Drag a piece to try a move." onMove={onMove} />
         {free ? (
           <div className="frames">
-            <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : "The position the tutor is talking about."}</p>
+            <p className="caption">{free.own ? "Your own idea. Ask the tutor about it, or keep moving." : free.insight !== undefined ? explanation?.insights?.[free.insight]?.title : "The position the tutor is talking about."}</p>
             <div className="frame-buttons">
               {free.own && <button className="quiet" onClick={() => setFree({ own: true, view: { path: view.path.slice(0, -1), arrows: [], squares: [] } })} disabled={!view.path.length}>Undo move</button>}
               <button onClick={() => setFree(null)}>Back to the pictures</button>
@@ -152,7 +157,7 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
           <>
             <h2>You played {facts.played}</h2>
             <p>The pictures show the engine’s best line. {canAsk ? "The tutor can explain why it works." : "Add a Claude API key to .env.local and restart the app to have the tutor explain why it works."}</p>
-            {canAsk && <button disabled={busy !== null} onClick={explain}>{busy === "explain" ? "Preparing the pictures…" : "Explain this moment"}</button>}
+            {canAsk && <button disabled={busy !== null} onClick={() => explain()}>{busy === "explain" ? "Studying the position…" : "Explain this moment"}</button>}
           </>
         ) : hinting ? (
           <>
@@ -163,6 +168,13 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
         ) : (
           <>
             <h2>{explanation.idea}</h2>
+            {explanation.insights?.length ? (
+              <div className="insights">{explanation.insights.map((n, i) => (
+                <button key={i} type="button" className="insight" aria-pressed={free?.insight === i} onClick={() => setFree({ own: false, insight: i, view: n.frame })}>
+                  <small>{INSIGHTS[n.about]}</small><strong>{n.title}</strong><span>{n.text}</span>
+                </button>
+              ))}</div>
+            ) : canAsk && <p><button type="button" className="quiet" disabled={busy !== null} onClick={() => explain(true)}>{busy === "explain" ? "Studying the position…" : "Go deeper: structure and plans"}</button></p>}
             <p className="rule">{explanation.rule}</p>
             {explanation.question && <p>{explanation.question}</p>}
           </>

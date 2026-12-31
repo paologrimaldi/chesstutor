@@ -4,10 +4,13 @@ import { Board } from "@/components/Board";
 import { GameList } from "@/components/GameList";
 import { ScanStatus } from "@/components/ScanStatus";
 import { CONCEPTS } from "@/lib/concepts";
+import { PortraitCoach } from "@/components/PortraitCoach";
 import { buildReport, type Pattern, type Report } from "@/lib/patterns";
-import { play } from "@/lib/position";
+import { moveLabel, play } from "@/lib/position";
+import { styleFacts, styleOf } from "@/lib/style";
+import { hasKey } from "@/lib/tutor";
 import { isScanning } from "@/lib/scan";
-import { gamesBySource, getPlayer, listGames, playerMoments, scanCounts } from "@/lib/store";
+import { gamesBySource, getPlayer, getPortrait, listGames, playerMoments, scanCounts } from "@/lib/store";
 import { coverFrame } from "@/lib/storyboard";
 import { THEMES, type Moment } from "@/lib/types";
 
@@ -41,6 +44,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const byId = new Map(moments.map((m) => [m.id, m]));
   const [first, ...rest] = report.patterns;
   const notes = habits(report);
+  const [facts, portrait] = [styleFacts(styleOf(games)), await getPortrait(id)];
   const example = (p: Pattern) => byId.get(p.examples[0])!;
   return (
     <>
@@ -78,6 +82,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           </p>
         </section>
       )}
+      {facts.length > 0 && <PortraitCoach player={id} initial={portrait} facts={facts} canAsk={hasKey()} moments={portrait ? Object.fromEntries(portrait.priorities.flatMap((p) => { const m = byId.get(p.moment); return m ? [[p.moment, { game: m.gameId, label: moveLabel(m.facts.ply, m.facts.played) }]] : []; })) : {}} />}
       {notes.length > 0 && <section className="panel"><h2>When it happens</h2><ul className="plain">{notes.map((n) => <li key={n}>{n}</li>)}</ul></section>}
       {games.length > 0 && (
         <section>

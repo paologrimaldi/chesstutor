@@ -21,7 +21,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
       <h1 className="game-title">{game.white}{elo(game.whiteElo)} – {game.black}{elo(game.blackElo)}</h1>
       <p className="game-about">{[game.opening, game.speed, game.playedAt?.slice(0, 10), game.result].filter(Boolean).join(", ")}</p>
       {game.graph
-        ? <GameReview items={items} graph={game.graph} side={game.side} gameId={id} playerId={game.playerId} canAsk={hasKey()} counts={await themeCounts(game.playerId)} start={(await searchParams).m ?? null} />
+        ? <GameReview items={items} graph={game.graph} side={game.side} gameId={id} playerId={game.playerId} canAsk={hasKey()} counts={await themeCounts(game.playerId)} start={(await searchParams).m ?? null} fixedSide={game.source === "tutor"} />
         : <ScanStatus player={game.playerId} initial={{ ...(await scanCounts(game.playerId)), running: isScanning(game.playerId) }} />}
     </>
   );

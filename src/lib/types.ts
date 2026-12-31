@@ -138,10 +138,34 @@ export const SPEEDS = {
 export type Speed = keyof typeof SPEEDS;
 export const speedNames = (speeds: Speed[]): string[] => speeds.flatMap((s) => [...SPEEDS[s].names]);
 
+/** When the tutor interrupts a game against it: at every costly mistake, only at big ones, or never. */
+export type Coaching = "all" | "big" | "end";
+export type MoveMark = "best" | "good" | "slip" | "mistake";
+/** A game against the tutor that is still being played. Kept in the database, so it survives a restart. */
+export type Live = {
+  level: number; coaching: Coaching;
+  sans: string[];
+  /** The player's chance of winning and the best move, for the start and after every half-move. */
+  wins: number[]; bests: (string | null)[];
+  /** For each half-move: how good it was, and the moment that explains it. Empty for the tutor's own moves. */
+  marks: (MoveMark | null)[]; moments: (string | null)[];
+  /** The tutor has stopped the game to talk about the last move. */
+  paused: boolean;
+};
+/** What the player may see of a game in progress. */
+export type PlayState = {
+  id: string; playerId: string; side: Side; level: number; coaching: Coaching;
+  sans: string[]; marks: Live["marks"]; moments: Live["moments"]; paused: boolean;
+  items: { moment: Moment; chat: ChatEntry[] }[];
+  /** The tutor's last move was a mistake that the player can use. */
+  chance: boolean;
+  result: string | null;
+};
+
 export type Game = {
   id: string;
   playerId: string;
-  source: "chesscom" | "lichess" | "pgn";
+  source: "chesscom" | "lichess" | "pgn" | "tutor";
   white: string;
   black: string;
   whiteElo: number | null;

@@ -21,7 +21,7 @@ export type Report = {
   openings: { name: string; side: "white" | "black"; games: number; score: number }[];
 };
 
-type Scanned = Pick<Game, "id" | "graph" | "result" | "side" | "opening">;
+type Scanned = Pick<Game, "id" | "graph" | "result" | "side" | "opening"> & Partial<Pick<Game, "source">>;
 
 export const pointsFor = (g: Pick<Game, "result" | "side">): number | null =>
   g.result === "1/2-1/2" ? 0.5 : g.result === "1-0" ? (g.side === "white" ? 1 : 0) : g.result === "0-1" ? (g.side === "black" ? 1 : 0) : null;
@@ -52,6 +52,8 @@ export function buildReport(games: Scanned[], moments: Moment[]): Report {
   const leads = { had: 0, slipped: 0 };
   const openings = new Map<string, { name: string; side: "white" | "black"; games: number; score: number }>();
   for (const g of scanned) {
+    // Moves can be taken back against the tutor, so those results say little about the player.
+    if (g.source === "tutor") continue;
     const points = pointsFor(g);
     if (points === null) continue;
     if (Math.max(...g.graph!) >= 85) {

@@ -19,9 +19,11 @@ export function PatternCoach({ player, theme, initial, canAsk }: { player: strin
       {note ? (
         <>
           <p>{note.insight}</p>
+          {note.cause && <p><strong>Why it keeps happening.</strong> {note.cause}</p>}
           <p>{note.trigger}</p>
           <p className="rule">{note.habit}</p>
           <p>Ask yourself: “{note.question}”</p>
+          {note.plan && <p><strong>Your next ten games.</strong> {note.plan}</p>}
           <p className="note">Based on your {note.basedOn} most costly examples.</p>
         </>
       ) : canAsk ? <p>The tutor can compare your examples and tell you what to watch for.</p>

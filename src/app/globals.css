@@ -131,6 +131,15 @@ progress { width: 100%; accent-color: var(--action); }
 .kind { font-weight: 700; margin-bottom: .5rem; }
 .coach { background: var(--card); border-radius: 12px; padding: 1.4rem; }
 .coach button { margin-top: .5rem; }
+.insights { display: grid; gap: .7rem; margin: 0 0 1.25rem; }
+.insight { display: grid; gap: .25rem; text-align: left; background: var(--card); color: var(--ink); border-color: transparent; padding: .9rem 1.1rem; }
+.insight[aria-pressed="true"] { border-color: var(--idea); }
+.insight small { color: var(--muted); font-weight: 400; }
+.insight strong { font: 700 1.1rem/1.25 var(--display); }
+.insight span { font-weight: 400; }
+.portrait ol { padding-left: 1.3rem; }
+.portrait li { margin-bottom: 1.1rem; }
+.portrait li p { margin-bottom: .4rem; }
 .chat { background: var(--card); border-radius: 12px; padding: 1.1rem; margin-top: 1.25rem; }
 .log { position: relative; max-height: 24rem; overflow-y: auto; }
 .say { margin-bottom: 1rem; }

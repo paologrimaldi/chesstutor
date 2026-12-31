@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { play } from "@/lib/position";
 import type { Frame, Side } from "@/lib/types";
+import { sceneOf } from "@/lib/storyboard";
 import { Board } from "./Board";
 import { shared, STEP_MS, useWalk } from "./useWalk";
 
@@ -43,7 +44,7 @@ export function Storyboard({ fen, view, frames }: { fen: string; view: Side; fra
   const { path, walking } = useWalk(f.path, back);
   return (
     <div className="storyboard">
-      <Board fen={play(fen, path)?.fen ?? fen} view={view} arrows={walking ? [] : f.arrows} squares={walking ? [] : f.squares} label={f.caption} />
+      <Board fen={play(fen, path)?.fen ?? fen} view={view} arrows={walking ? [] : f.arrows} squares={walking ? [] : f.squares} {...sceneOf(walking ? null : f)} label={f.caption} />
       <FrameControls frames={frames} at={at} onGo={go} />
     </div>
   );
