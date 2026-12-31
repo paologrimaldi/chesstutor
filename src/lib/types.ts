@@ -14,6 +14,12 @@ export const THEMES = {
   development: "Slow starts",
   endgame: "Endgame slips",
   passive_plan: "Pieces without a job",
+  helpful_trade: "Trades that help your opponent",
+  skipped_trade: "Trades you should have made",
+  early_push: "Pawn pushes at the wrong moment",
+  chased_piece: "Pieces a pawn can chase away",
+  missed_break: "Pawn breaks you missed",
+  wrong_square: "Right piece, wrong square",
 } as const;
 export type Theme = keyof typeof THEMES;
 /** What a mistake is called on screen. "other" fits no pattern. */
@@ -72,16 +78,43 @@ export type Explanation = {
   frames: Frame[];
   rule: string;
   question: string;
+  /** The deeper reading of the position. Explanations written before it existed do not have it. */
+  insights?: Insight[];
+};
+
+export const INSIGHTS = {
+  structure: "The structure", plan: "Your plan", opponent: "What your opponent wants",
+  piece: "The piece that matters", decision: "How a strong player decides", habit: "In your games",
+} as const;
+export type Insight = { about: keyof typeof INSIGHTS; title: string; text: string; frame: Frame };
+
+/** Deeper engine work for one moment, done when the tutor is first asked about it. */
+export type Study = {
+  /** Longer versions of the played line and the best line, from the position before the move. */
+  played: EngineLine;
+  best: EngineLine;
+  /** What the opponent would do if the player could pass. Null when the player is in check. */
+  threat: { fen: string; moves: string[]; drop: number } | null;
 };
 
 /** What the tutor says about one player's recurring mistake. */
-export type PatternNote = { insight: string; trigger: string; habit: string; question: string; basedOn: number };
+export type PatternNote = { insight: string; trigger: string; habit: string; question: string; basedOn: number;
+  /** Why it keeps happening, and how to train it. Notes written before these existed do not have them. */
+  cause?: string; plan?: string };
+
+/** The coach's reading of a player over all their games. */
+export type Portrait = {
+  style: string; strength: string; weakness: string;
+  priorities: { title: string; why: string; how: string; moment: string }[];
+  games: number;
+};
 
 export type Moment = {
   id: string;
   gameId: string;
   facts: MomentFacts;
   explanation: Explanation | null;
+  study?: Study | null;
 };
 
 export type ChatEntry = {

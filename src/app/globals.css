@@ -258,9 +258,40 @@ progress { width: 100%; accent-color: var(--brass); }
 
 /* Connect button in the menu before any account is linked, and points inside an explanation */
 .connect-link.wanted { color: #33210a !important; background: linear-gradient(#ffe9a9, #eebb52 42%, #d1952b 88%, #e0ab45); box-shadow: inset 0 1px 0 #fff6d6, 0 0 0 1px rgba(92,56,6,.7), 0 6px 12px -4px rgba(0,0,0,.6); }
-.insights { display: grid; gap: .7rem; margin: 1.2rem 0; }
-.insight { display: block; width: 100%; text-align: left; font-weight: 400; line-height: 1.5; color: var(--ink); text-shadow: none; background: rgba(16,32,27,.8); box-shadow: var(--rim), var(--lift); border-radius: 20px; padding: 1rem 1.15rem; }
+.insights { display: grid; gap: .6rem; margin: 1.3rem 0; }
+.insight { position: relative; display: grid; grid-template-columns: 2.6rem 1fr; gap: 0 .9rem; width: 100%; text-align: left; font-weight: 400; line-height: 1.5; color: var(--ink); text-shadow: none; background: var(--glass-2); box-shadow: var(--rim); border-radius: 20px; padding: .8rem 1.1rem .85rem .8rem; }
+.insight:hover:not(:disabled) { background: var(--glass-3); filter: none; }
 .insight:active:not(:disabled) { transform: scale(.99); box-shadow: var(--rim); }
-.insight[aria-pressed="true"] { background: rgba(48,70,58,.9); box-shadow: var(--rim), inset 5px 0 0 var(--idea), var(--lift); }
-.insight h3, .insight strong { display: block; font: 700 1.15rem/1.25 var(--display); margin-bottom: .3rem; }
-.portrait { border-radius: 28px; padding: 1.5rem; }
+.insight img { grid-row: 1 / 3; width: 2.6rem; height: 2.6rem; padding: .2rem; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #b67a4a, #6f4021 70%); box-shadow: inset 0 1px 1px rgba(255,226,180,.6), 0 0 0 2px rgba(226,176,74,.7), 0 5px 8px -3px #000; }
+.insight small { color: var(--muted); font-size: .9rem; }
+.insight strong { font: 700 1.13rem/1.25 var(--display); }
+/* Only the chosen point shows its text, so there is one idea and one picture at a time. */
+.insight span { grid-column: 1 / -1; display: none; margin-top: .7rem; }
+.insight[aria-pressed="true"] { background: rgba(255,246,225,.2); box-shadow: var(--rim), 0 0 0 2px var(--idea), var(--lift); }
+.insight[aria-pressed="true"] span { display: block; animation: fade .4s; }
+.when { position: relative; z-index: 1; grid-column: 1 / -1; width: fit-content; margin: .9rem 0 -.6rem; padding: .1rem .7rem; border-radius: 99px; font-size: .9rem; font-weight: 700; background: var(--glass-3); }
+.when.could { color: #33210a; background: linear-gradient(#ffe9a9, #e0a53a); }
+
+/* The tutor at work: a knight crosses the board while the player waits */
+.studying { max-width: 30rem; margin: 1rem 0; }
+.studying .track { position: relative; height: 3rem; border-radius: 8px; border: 4px solid #3a2012; box-shadow: 0 0 0 1px rgba(226,176,74,.6), var(--lift); background: url(/art/squares.webp) 0 0 / 100% auto; }
+.studying img { position: absolute; top: 0; width: 12.5%; height: 100%; object-fit: contain; transition: left .6s var(--spring); filter: drop-shadow(0 4px 3px rgba(0,0,0,.6)); animation: hop 1.6s ease-in-out infinite; }
+@keyframes hop { 50% { transform: translateY(-.35rem); } }
+.studying p { margin: .7rem 0 0; }
+
+.portrait { border-radius: 28px; padding: 1.6rem; }
+.portrait .error { margin-top: 1rem; }
+.sides { display: grid; gap: 1rem; margin: 1.3rem 0 1.6rem; }
+.sides > div { border-radius: 20px; padding: 1.1rem 1.2rem .3rem; background: var(--glass-2); }
+.sides .keep { box-shadow: var(--rim), inset 0 3px 0 #2fc78c; } .sides .fix { box-shadow: var(--rim), inset 0 3px 0 #ef5a3c; }
+.portrait ol { list-style: none; counter-reset: n; margin: 1rem 0; padding: 0; display: grid; gap: 1.3rem; }
+.portrait ol > li { counter-increment: n; position: relative; padding-left: 3.6rem; }
+.portrait ol > li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; color: #33210a; font: 750 1.25rem var(--display); background: radial-gradient(circle at 35% 25%, #fff0bd, #e6b249 50%, #a06d18); box-shadow: inset 0 0 0 2px rgba(110,65,5,.35), 0 6px 10px -3px #000; }
+.portrait ol strong { font: 700 1.15rem/1.3 var(--display); }
+.portrait li p { margin: .3rem 0 .4rem; }
+details > summary { cursor: pointer; font-weight: 700; color: var(--action); margin: 1.1rem 0 .7rem; width: fit-content; }
+@media (min-width: 50rem) { .sides { grid-template-columns: 1fr 1fr; } }
+/* Under 60rem the board sits above the text, so the chosen point is told right under the board. */
+.below { max-width: 65ch; margin: 0 0 1rem; padding: .9rem 1.1rem; border-radius: 20px; background: var(--glass-2); box-shadow: var(--rim); }
+@media (min-width: 60rem) { .below { display: none; } }
+@media (max-width: 59.99rem) { .insight[aria-pressed="true"] span { display: none; } }

@@ -156,4 +156,70 @@ export const CONCEPTS: Record<Theme, Concept> = {
     ],
     habit: "No threats on the board? Improve the piece that is doing the least.",
   },
+  helpful_trade: {
+    area: "Strategy",
+    what: "An even trade is never neutral. Look at what each piece was doing before you swap them, and at who takes back. A bishop that guards your king is often worth more than the knight it can take.",
+    fen: "r1bq1rk1/pp1nppbp/3p2p1/8/2P1P3/2N1B3/PP1QBPPP/R4RK1 b - - 0 1", view: "black",
+    frames: [
+      { path: [], arrows: [a("g7", "c3", "idea")], squares: sq("good", "g7"), caption: "Your pawns stand on light squares around your king. This bishop guards all the dark ones between them." },
+      { path: ["Bxc3", "Qxc3"], arrows: [a("c3", "h8", "danger")], squares: sq("danger", "f6", "g7", "h6", "h8"), caption: "Bishop for knight looks even. But now nobody guards the dark squares, and White's queen looks straight down at them." },
+      { path: ["b6"], arrows: [a("g7", "c3", "good")], squares: sq("good", "b7", "g7"), caption: "Keep the bishop and bring the other one to b7. Both then look across the whole board." },
+    ],
+    habit: "Before you trade, ask which squares only this piece was guarding.",
+  },
+  skipped_trade: {
+    area: "Strategy",
+    what: "When two pieces or pawns face each other, someone decides how it ends. If you leave it, your opponent chooses the moment that suits them.",
+    fen: "rnbqkbnr/pp1p1ppp/4p3/2p5/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3", view: "black",
+    frames: [
+      { path: [], arrows: [a("c5", "d4", "good"), a("d4", "d5", "danger")], squares: sq("idea", "c5", "d4"), caption: "The pawns face each other. You can take now, or let White decide." },
+      { path: ["Nc6", "d5"], arrows: [a("d5", "c6", "danger")], squares: sq("danger", "d5", "c6"), caption: "You develop, and White's pawn runs past with a hit on your knight. White now owns more of the board." },
+      { path: ["cxd4", "Nxd4", "Nc6"], arrows: [a("c6", "d4", "good")], squares: sq("good", "c6"), caption: "Take first. The strong centre pawn is gone, and your knight comes out with a question for White's." },
+    ],
+    habit: "When pawns face each other, ask first what happens if your opponent decides.",
+  },
+  early_push: {
+    area: "Strategy",
+    what: "Pawns cannot go back. Each push gives up the squares the pawn was guarding, so it should gain something you can name: space, an open line, or a target.",
+    fen: "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N1P/PPP2PP1/R1BQ1RK1 w - - 0 1", view: "white",
+    frames: [
+      { path: [], arrows: [], squares: sq("good", "f2", "g2", "h3"), caption: "Your three pawns keep Black's pieces away from your king." },
+      { path: ["g4"], arrows: [a("c8", "g4", "danger")], squares: sq("danger", "f4", "h4", "h3"), caption: "The push gains space, but no pawn of yours can ever guard f4 or h4 again. Black can even give up a piece to open your king." },
+      { path: ["Bg5"], arrows: [a("g5", "f6", "good")], squares: sq("good", "g5"), caption: "A piece move puts the same pressure on that side, and it can still go back." },
+    ],
+    habit: "Before a pawn push, name the squares it stops guarding and who will use them.",
+  },
+  chased_piece: {
+    area: "Strategy",
+    what: "A piece is only well placed if it can stay. When a pawn can hit it, your opponent improves the position for free while you move the same piece again.",
+    fen: "rnbqkbnr/1p1p1ppp/p3p3/2p5/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 4", view: "white",
+    frames: [
+      { path: [], arrows: [a("f1", "c4", "idea")], squares: sq("idea", "a6", "e6"), caption: "The bishop wants to go to c4. First look at Black's last pawn move: what does it prepare?" },
+      { path: ["Bc4", "b5"], arrows: [a("b5", "c4", "danger")], squares: sq("danger", "c4"), caption: "Black gains space and hits the bishop in one move. You must move it again." },
+      { path: ["d4", "cxd4", "Nxd4"], arrows: [a("c3", "b5", "good"), a("d4", "b5", "good")], squares: sq("good", "d4"), caption: "Open the centre first. Your knights watch b5, and the bishop can wait until its best square is clear." },
+    ],
+    habit: "Before you place a piece, look for the pawn that can hit it next move.",
+  },
+  missed_break: {
+    area: "Strategy",
+    what: "A pawn break attacks the enemy pawn chain and opens lines for the pieces behind your own pawns. Without it, better developed pieces have nowhere to go.",
+    fen: "r1bqkb1r/pp1n1ppp/2n1p3/2ppP3/3P4/2PB1N2/PP2NPPP/R1BQK2R b KQkq - 0 1", view: "black",
+    frames: [
+      { path: [], arrows: [a("e5", "f6", "danger"), a("d4", "e5", "danger")], squares: sq("danger", "d4", "e5"), caption: "White's two pawns take your space. Look at the bottom one: it holds up the other." },
+      { path: ["cxd4", "cxd4", "f6"], arrows: [a("f6", "e5", "good"), a("c6", "d4", "good")], squares: sq("good", "e5", "d4"), caption: "Trade on d4, then hit the front pawn as well. Now both of them need guarding." },
+      { path: ["cxd4", "cxd4", "f6", "exf6", "Nxf6"], arrows: [], squares: [...sq("good", "f6"), ...sq("idea", "f8")], caption: "When it is taken, your knight wakes up and your rook gets a half-open file after castling." },
+    ],
+    habit: "Find the pawn move that hits their chain. Then get your pieces ready for it.",
+  },
+  wrong_square: {
+    area: "Strategy",
+    what: "Choosing the right piece is half the job. Compare its possible squares by three questions: what does it attack there, what does it still guard, and can it be chased?",
+    fen: "r2q1rk1/pb3ppp/1pn5/2p1p3/4P3/2NP2P1/PP3PBP/R2Q1RK1 w - - 0 1", view: "white",
+    frames: [
+      { path: [], arrows: [a("c3", "b5", "idea"), a("c3", "d5", "good")], squares: sq("idea", "b5", "d5"), caption: "Your knight can jump forward to two squares. Which one can it keep?" },
+      { path: ["Nb5", "a6"], arrows: [a("a6", "b5", "danger")], squares: sq("danger", "b5"), caption: "On b5 a pawn asks it to leave at once. The jump gained nothing." },
+      { path: ["Nd5"], arrows: [a("e4", "d5", "good")], squares: sq("good", "d5"), caption: "On d5 no black pawn can ever reach it, and your own pawn holds it there. Such a square is called an outpost." },
+    ],
+    habit: "Once you know which piece to move, compare at least two squares for it.",
+  },
 };

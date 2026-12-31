@@ -6,6 +6,7 @@ import type { ComparedGame, OpeningNote } from "@/lib/openingCoach";
 import { moveLabel } from "@/lib/position";
 import type { Side } from "@/lib/types";
 import { OpeningLesson } from "./OpeningLesson";
+import { Studying } from "./Studying";
 
 const ENDED = (g: ComparedGame) => (g.points === null ? "" : g.points === 1 ? ", you won" : g.points === 0 ? ", you lost" : ", drawn");
 /** Says which game a picture comes from, and where in it. */
@@ -21,7 +22,8 @@ export function OpeningCoach({ player, opening, side, initial, canAsk }: { playe
     try { setNote(await post<OpeningNote>(`/api/players/${player}/opening`, { opening })); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   }
-  const button = canAsk && <button type="button" className={note ? "quiet" : ""} disabled={busy} onClick={ask}>{busy ? "Comparing your games. This can take a minute." : note ? "Compare my games again" : "Compare my games in this opening"}</button>;
+  const button = canAsk && (busy ? <Studying seconds={60} lines={["Laying your games side by side", "Finding where they turn", "Comparing with the plan of the opening", "Choosing the pictures"]} />
+    : <button type="button" className={note ? "quiet" : ""} onClick={ask}>{note ? "Compare my games again" : "Compare my games in this opening"}</button>);
   return (
     <section>
       <h2>What the tutor sees in your games</h2>

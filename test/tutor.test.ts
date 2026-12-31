@@ -18,7 +18,9 @@ let moment: Moment;
 const dir = mkdtempSync(path.join(tmpdir(), "tutor-"));
 
 const say = (value: unknown, stop = "end_turn") => ({ stop_reason: stop, content: [{ type: "text", text: JSON.stringify(value) }] });
+const point = (about: string, title: string) => ({ about, title, text: "Your knight and rook work together while Black's queen stands alone.", line: "better", moves: 0, arrows: [], squares: [], routes: [{ stops: ["d5", "e7", "c8"], kind: "good" }], focus: [], labels: [{ square: "e7", text: "both in reach" }] });
 const story = (caption: string) => ({
+  insights: [point("plan", "Bring the knight in first"), point("decision", "Start from the loose queen")],
   mode: "direct", hint: "Look at the knight.", idea: "One jump hits king and queen.", rule: "Look at every knight check.", question: "What does the knight attack?",
   frames: [{ line: "better", moves: 0, arrows: [], squares: [{ square: "e7", kind: "idea" }], caption: "Find the square." }, { line: "better", moves: 1, arrows: [{ from: "e7", to: "c8", kind: "good" }], squares: [], caption }],
 });
@@ -62,11 +64,31 @@ it("sends a wrong claim back and keeps the corrected story", async () => {
   expect(await spentThisMonth()).toBeCloseTo(0.048);
 });
 
+it("sends back a plan the piece cannot follow, and gives the tutor the deeper study once", async () => {
+  const bad = story("The knight lands and hits both.");
+  bad.insights[0].routes[0].stops = ["d5", "d7"];
+  script = [say(bad), say(story("The knight lands and hits both."))];
+  const e = await explain(moment, game);
+  expect(e.insights![0].frame.routes).toHaveLength(1);
+  expect(seen[1].messages.at(-1).content).toContain("cannot go from d5 to d7");
+  expect(seen[0].messages[0].content).toContain("OPPONENT'S IDEA");
+  expect((await getMoment(moment.id))!.study!.best.moves[0]).toBe("Ne7+");
+});
+
 it("sends back a rule that is too long to remember", async () => {
-  const long = { ...story("The knight lands and hits both."), rule: "Before you make any quiet move at all, look at every knight check and then ask what else it hits." };
+  const long = { ...story("The knight lands and hits both."), rule: "Before you make any quiet move at all, look at every knight check and then ask what else it hits, and after that look once more at every rook." };
   script = [say(long), say(story("The knight lands and hits both."))];
   expect((await explain(moment, game)).rule).toBe("Look at every knight check.");
   expect(seen[1].messages.at(-1).content).toContain("too long");
+});
+
+it("writes one explanation when it is asked for twice at once, and can write another later", async () => {
+  script = [say(story("The knight lands and hits both.")), say(story("The knight hits both."))];
+  const [a, b] = await Promise.all([explain(moment, game), explain(moment, game)]);
+  expect(a).toEqual(b);
+  expect(seen).toHaveLength(1);
+  await explain(moment, game);
+  expect(seen).toHaveLength(2);
 });
 
 it("gives up rather than show a claim that stays wrong", async () => {
