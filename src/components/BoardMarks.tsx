@@ -90,7 +90,7 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
               {s.kind !== "idea" && <g transform={`translate(${Math.min(x + 40, 780)} ${Math.max(y - 40, 20)})`}>
                 <circle cx="2" cy="5" r="21" fill="#1a0800" fillOpacity=".4" />
                 <circle r="19" fill={deep} stroke="#fff3dc" strokeWidth="3" />
-                <path d={s.kind === "good" ? "M-8,0 L-2,7 L9,-7" : "M-7,-7 L7,7 M7,-7 L-7,7"} stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                <path d={s.kind === "good" ? "M-8,0 L-2,7 L9,-7" : "M0,-10 L0,2 M0,10 L0,10.1"} stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
               </g>}
             </g>
           );

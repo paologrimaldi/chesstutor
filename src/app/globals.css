@@ -54,6 +54,7 @@ footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
 /* Text and controls */
 .lead { font-size: 1.15rem; }
 .note { color: var(--muted); font-size: .95rem; }
+section + .note { margin-top: 1.8rem; }
 .error { color: var(--danger); font-weight: 700; }
 .empty { padding: 1.25rem; border-radius: 20px; }
 .panel { border-radius: 22px; padding: 1.4rem; }
