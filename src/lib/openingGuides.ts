@@ -343,6 +343,15 @@ export const GUIDES: Guide[] = [
       f("e4 e5 Bc4 Nf6", "+f6e4", "Come out with an attack. White must guard e4 before doing anything else."),
       f("e4 e5 Bc4 Nf6 d3 c6", "+c6d5 d7d5", "Your c-pawn supports the push to d5, which will chase the bishop."),
     ] }),
+  guide("Benoni Gambit Accepted", ["Benoni Defense: Benoni Gambit Accepted"], "White takes on c5. Black wins the pawn back and gets a good bishop.", "d4 c5 dxc5",
+    { rule: "Let the pawn go and take the centre.", frames: [
+      f("d4 c5 dxc5", "c5", "You are a pawn up, but only for a moment. Do not plan to keep it."),
+      f("d4 c5 dxc5 e6 e4", "+e4d5", "Black spends time on winning it back. Use that time for the centre."),
+    ] },
+    { rule: "Win the pawn back, then push in the centre.", frames: [
+      f("d4 c5 dxc5 e6", "+f8c5", "Your bishop already attacks the pawn, and it develops when it takes."),
+      f("d4 c5 dxc5 e6 e4 Bxc5", "+c5f2", "The pawn is back, and your bishop points at f2."),
+    ] }),
   guide("Benoni Defense", ["Benoni Defense"], "Black hits d4 from the side at once. White can push past or take.", "d4 c5",
     { rule: "Push past and enjoy the space.", frames: [
       f("d4 c5 d5", "+d5e6 +d5c6", "Your pawn takes two good squares from the black pieces."),

@@ -196,7 +196,8 @@ async function background(moment: Moment, game: Game): Promise<string> {
 }
 
 /** Asks until an answer passes its check, telling the tutor what was wrong each time. */
-export async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => { ok: T } | { errors: string[] }): Promise<T> {
+type Checked<T> = { ok: T } | { errors: string[] };
+export async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => Checked<T> | Promise<Checked<T>>): Promise<T> {
   const messages: ApiTurn[] = [{ role: "user", content: prompt }];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const message = await ask(purpose, messages, schema);
@@ -204,7 +205,7 @@ export async function askChecked<S, T>(purpose: string, prompt: string, schema: 
     const parsed = shape.safeParse(readJson(message));
     // Unfinished answers must not be replayed, so ask again from the same point.
     if (!parsed.success) continue;
-    const result = check(parsed.data);
+    const result = await check(parsed.data);
     if ("ok" in result) return result.ok;
     messages.push({ role: "assistant", content: message.content }, correction(result.errors));
   }

@@ -61,13 +61,13 @@ it("studies a repeated mistake that no scan had saved, and remembers what Stockf
 });
 
 it("sends back a picture that does not match the player's game, and saves the corrected note", async () => {
-  const note = (square: string, moves = 8, move = "d5") => ({
+  const note = (square: string, moves = 8, move = "d5", unless = { game: 0, moves: 0, avoid: "", text: "" }) => ({
     diagnosis: "You attack the knight when it already does its job.", plan: "Block the diagonal with the d-pawn and take the lead in development.",
-    change: "When the knight jumps in, answer in the centre.", rule: "Shut the diagonal before you chase the knight.", unless: "",
+    change: "When the knight jumps in, answer in the centre.", rule: "Shut the diagonal before you chase the knight.", unless,
     turn: { moment: 1, move, why: "It shuts the diagonal and hits the bishop." },
     pictures: [{ game: 1, moves, caption: "Knight and bishop share one target.", arrows: [{ from: square, to: "f7", kind: "danger" }], squares: [{ square: "f7", kind: "danger" }] }],
   });
-  script = [note("h4"), note("g5", 99, "h6"), note("g5")];
+  script = [note("h4"), note("g5", 99, "h6", { game: 1, moves: 7, avoid: "d5", text: "The knight on g5 is already loose." }), note("g5")];
   const saved = await explainOpening(playerId, group, games);
   expect(seen).toHaveLength(3);
   expect(seen[0].messages[0].content).toContain("Repeated mistake: after e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 the player chose h6 in 2 of 2 games");
@@ -77,11 +77,25 @@ it("sends back a picture that does not match the player's game, and saves the co
   expect(seen[0].messages[0].content).toContain("The player lost.");
   // Only a move that Stockfish listed as better may be taught.
   expect(seen[2].messages.at(-1).content).toContain("move must be one of d5");
+  // An exception must hold up too: the d-pawn push is the best move there.
+  expect(seen[2].messages.at(-1).content).toContain("Stockfish finds d5 good enough");
+  expect(saved.unless).toBeNull();
+  expect(seen[0].messages[0].content).toContain("The strongest reply was Nxf7, and the opponent played it");
   expect(saved.pictures).toHaveLength(2);
-  expect(saved.pictures[1]).toMatchObject({ caption: "You played h6. Better was d5. It shuts the diagonal and hits the bishop.", arrows: [{ from: "h7", to: "h6", kind: "danger" }, { from: "d7", to: "d5", kind: "good" }] });
+  expect(saved.pictures[0]).toMatchObject({ caption: "You played h6. Better was d5. It shuts the diagonal and hits the bishop.", arrows: [{ from: "h7", to: "h6", kind: "danger" }, { from: "d7", to: "d5", kind: "good" }] });
   expect(saved.games.map((g) => [g.opponent, g.points])).toEqual([["Bob", 0], ["Bob", 0]]);
-  expect(saved.pictures[0].path).toEqual(SLOW.split(" ").slice(0, 8));
+  expect(saved.pictures[1].path).toEqual(SLOW.split(" ").slice(0, 8));
   expect(await getOpeningNote(playerId, group.slug)).toEqual(saved);
+});
+
+it("keeps an exception that Stockfish confirms, and shows no position twice", async () => {
+  const base = { diagnosis: "You attack the knight too soon.", plan: "Block the diagonal first.", change: "Answer in the centre.", rule: "Shut the diagonal first." };
+  script = [{ ...base, turn: { moment: 1, move: "d5", why: "It shuts the diagonal." }, unless: { game: 1, moves: 7, avoid: "a6", text: "The knight on g5 already attacks f7." },
+    pictures: [1, 2].map((game) => ({ game, moves: 8, caption: "Both games reached this.", arrows: [], squares: [] })) }];
+  const saved = await explainOpening(playerId, group, games);
+  expect(saved.unless).toMatchObject({ gameId: saved.games[0].id, path: SLOW.split(" ").slice(0, 7) });
+  // The turn's own picture, and one of the two that show the same board.
+  expect(saved.pictures).toHaveLength(2);
 });
 
 it("shows what people play, what the book says and what the player did", () => {

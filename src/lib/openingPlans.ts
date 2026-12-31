@@ -35,7 +35,7 @@ const PH = "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7 Be2 O-O O-O Re8";
 const PI = "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4";
 const SE = "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O", SQ = "e4 c5 Nf3 Nc6 Bc4 e6 O-O Nf6 d3 d5 exd5 exd5 Bb3 Be7";
 const AL = "e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6", FX = "e4 e6 d4 d5 exd5 exd5", CX = "e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bf4";
-const PZ = "e4 e5 Nf3 Nc6 c3", BO = "e4 e5 Bc4 Nf6 d3", BE = "d4 c5 d5 d6 e4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O";
+const PZ = "e4 e5 Nf3 Nc6 c3", BO = "e4 e5 Bc4 Nf6 d3", BG = "d4 c5 dxc5 e6 e4 Bxc5 Nf3", BE = "d4 c5 d5 d6 e4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O";
 const QH = "e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 Ne2 Bg7";
 
 export const PLANS: Record<string, Record<Side, RawPlan>> = {
@@ -337,13 +337,24 @@ export const PLANS: Record<string, Record<Side, RawPlan>> = {
         [`${BO} c6 Nf3 d5 Bb3 Bd6`, "+d5e4 +d6e5", "You have the centre with gain of time. The bishop does a humble job on d6, because e5 is the pawn White will attack."],
         [`${BO} c6 Nf3 d5 Bb3 Bd6 exd5 Nxd5 O-O O-O`, "+d5f4 e5", "Taking back with the knight avoids a loose d-pawn, and f4 is a fine square for it."],
       ], trade: "Trade White's light bishop from e6 if the chance comes. Your centre is then safe.", breaks: ["d5"] } },
+  "benoni-gambit-accepted": {
+    white: { aim: "You took on c5 and Black took back. Your e-pawn now has more say in the centre, and the d-file is open for your queen and rook.",
+      shots: [
+        [`${BG} Nc6 Nc3 Nf6 e5`, "+e5f6 +c3d5 +d1d5", "The push hits the knight. If it goes to d5, you take it, and your queen wins the pawn that takes back."],
+        [`${BG} Nc6 Bd3 Nge7 O-O d5 exd5 exd5`, "d5 +f3d4", "Black's d-pawn has no pawn beside it to guard it. Your knight belongs on the square in front of it."],
+      ], trade: "Once Black has a lone d-pawn, trade knights and bishops. It gets weaker with every piece that leaves.", breaks: ["e5"] },
+    black: { aim: "White took on c5 and you won the pawn back with a good bishop. You have two centre pawns against one. Get d5 in before White clamps down with e5.",
+      shots: [
+        [`${BG} Nc6 Bd3 Nge7 O-O d5`, "+d5e4 +e7d5", "Your share of the centre. From e7 the knight guards the pawn, and a push to e5 does not chase it."],
+        [`${BG} Nc6 Nc3 Nf6 e5 Ng4`, "+g4f2 +c5f2 +c6e5", "If the push hits your knight, go to g4, not to d5. Knight and bishop share a target on f2, and e5 is under fire."],
+      ], trade: "Keep the bishop that took on c5. It ties White down to f2.", breaks: ["d5"] } },
   "benoni-defense": {
-    white: { aim: "Your d5 pawn takes the best squares from Black's pieces. The follow-up is a knight on c4 and, when it is ready, e5.",
+    white: { aim: "Once you have pushed to d5, that pawn takes the best squares from Black's pieces. The follow-up is a knight on c4 and, when it is ready, e5.",
       shots: [
         [`${BE} O-O Na6 Nd2`, "+d2c4 d6", "The knight has done its job on f3. From c4 it attacks d6 and supports the push to e5."],
         [`${BE} O-O Na6 Nd2 Nc7 a4`, "+a4b5 +c3b5", "Black wants the push to b5. Stop it first. With no queenside play, Black just has less room."],
       ], trade: "Avoid trades: Black is the one who is short of squares.", breaks: ["e5", "f4", "a5"] },
-    black: { aim: "You gave White space to get a target and the long diagonal. Your two pushes are b5 and e6. If you play neither, you will be squeezed.",
+    black: { aim: "White pushed to d5 and has more space. In return you get a target and the long diagonal. Your two pushes are b5 and e6. If you play neither, you will be squeezed.",
       shots: [
         [`${BE} O-O Na6 h3 Nc7`, "+c7b5 b7b5 e7e6", "This odd-looking knight supports both of your pushes. White cannot stop them both for long."],
         [`${BE} O-O Na6 h3 Nc7 a4 b6 Re1 e6`, "+e6d5 +c7d5", "The b-push was stopped, so open the centre. When pawns come off on d5, the rook on f8 goes to the e-file."],
