@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { getDb } from "./db";
 import type { NewGame } from "./importers";
-import type { ChatEntry, Explanation, Game, Moment, MomentFacts, PatternNote, Player, Side, Speed, Theme } from "./types";
+import type { ChatEntry, Explanation, Game, Live, Moment, MomentFacts, PatternNote, Player, Side, Speed, Theme } from "./types";
 import { speedNames } from "./types";
 import { RULES } from "./themes";
 
@@ -10,7 +10,8 @@ const q = async (sql: string, params: unknown[] = []) => (await getDb()).query(s
 
 /** The speeds a player chose. PGN games without a speed always count. */
 const chosen = async (playerId: string) => speedNames(((await q(`select speeds from players where id = $1`, [playerId]))[0]?.speeds ?? "").split(",").filter(Boolean) as Speed[]);
-const COUNTS = `(g.speed is null or g.speed = any($2::text[]))`;
+// Games against the tutor count once they are over.
+const COUNTS = `(g.speed is null or g.speed = any($2::text[])) and g.live is null`;
 
 const toGame = (r: any): Game => ({
   id: r.id, playerId: r.player_id, source: r.source, white: r.white, black: r.black, whiteElo: r.white_elo, blackElo: r.black_elo,
@@ -111,10 +112,41 @@ export async function latestRating(playerId: string, source: "chesscom" | "liche
   return r?.elo ?? null;
 }
 
+// Games against the tutor
+
+export async function createLive(x: Pick<Game, "id" | "playerId" | "side" | "white" | "black" | "whiteElo" | "blackElo">, live: Live) {
+  await q(`insert into games (id, player_id, source, white, black, white_elo, black_elo, result, played_at, pgn, side, live) values ($1,$2,'tutor',$3,$4,$5,$6,'*',now(),'',$7,$8)`,
+    [x.id, x.playerId, x.white, x.black, x.whiteElo, x.blackElo, x.side, JSON.stringify(live)]);
+}
+export async function getLive(id: string): Promise<{ game: Game; live: Live } | null> {
+  const [r] = await q(`select * from games where id = $1 and live is not null`, [id]);
+  return r ? { game: toGame(r), live: r.live } : null;
+}
+export async function saveLive(id: string, live: Live) {
+  await q(`update games set live = $2 where id = $1`, [id, JSON.stringify(live)]);
+}
+export async function finishLive(id: string, x: { result: string; pgn: string; opening: string | null; graph: number[] }) {
+  await q(`update games set live = null, result = $2, pgn = $3, opening = $4, graph = $5 where id = $1`, [id, x.result, x.pgn, x.opening, JSON.stringify(x.graph)]);
+}
+export async function deleteGame(id: string) {
+  await q(`delete from games where id = $1`, [id]);
+}
+export async function listLive(): Promise<{ game: Game; live: Live }[]> {
+  return (await q(`select * from games where live is not null order by played_at desc`)).map((r) => ({ game: toGame(r), live: r.live }));
+}
+
 // Moments
 
+/** Adds one mistake. After a move is taken back, the same turn can hold several. */
+export async function addMoment(gameId: string, f: MomentFacts): Promise<string> {
+  const [{ n }] = await q(`select count(*)::int as n from moments where game_id = $1 and ply = $2`, [gameId, f.ply]);
+  const id = `${gameId}-${f.ply}${n ? `-${n + 1}` : ""}`;
+  await q(`insert into moments (id, game_id, ply, theme, facts, rules) values ($1,$2,$3,$4,$5,$6)`, [id, gameId, f.ply, f.theme, JSON.stringify(f), RULES]);
+  return id;
+}
+
 export async function listMoments(gameId: string): Promise<Moment[]> {
-  return (await q(`select * from moments where game_id = $1 order by ply`, [gameId])).map(toMoment);
+  return (await q(`select * from moments where game_id = $1 order by ply, id`, [gameId])).map(toMoment);
 }
 export async function playerMoments(playerId: string): Promise<Moment[]> {
   return (await q(`select m.* from moments m join games g on g.id = m.game_id where g.player_id = $1 and ${COUNTS} order by g.played_at desc nulls last, m.ply`, [playerId, await chosen(playerId)])).map(toMoment);

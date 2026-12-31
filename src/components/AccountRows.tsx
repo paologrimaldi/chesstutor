@@ -48,7 +48,7 @@ export function AccountRows({ player, counts }: { player: Player; counts: Record
           {says(row)}
         </li>
       ))}
-      <li>
+      <li className="file">
         <h2>PGN file</h2>
         <p>For games from a club, a tournament or another app.{counts.pgn ? ` ${games(counts.pgn)} added so far.` : ""}</p>
         <form onSubmit={upload}>

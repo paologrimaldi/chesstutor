@@ -1,7 +1,7 @@
 import { Chess, type Move } from "chess.js";
 import type { Path, Side } from "./types";
 
-const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+export const NAMES: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 const VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const sideName = (s: Side) => (s === "white" ? "White" : "Black");
 export const toMove = (fen: string): Side => (fen.split(" ")[1] === "w" ? "white" : "black");

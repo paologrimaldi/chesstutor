@@ -54,10 +54,20 @@ export class Uci {
     });
   }
 
-  search(fen: string, opts: { nodes: number; multipv?: number; options?: Record<string, string> }): Promise<Line[]> {
+  async search(fen: string, opts: { nodes: number; multipv?: number; options?: Record<string, string> }): Promise<Line[]> {
+    return parseSearch(fen, await this.go(fen, opts));
+  }
+
+  /** The move the engine itself chooses to play, which for Maia is drawn at random from what people play. */
+  async pick(fen: string, options: Record<string, string>): Promise<string | null> {
+    const last = (await this.go(fen, { nodes: 1, options })).at(-1) ?? "";
+    return uciToSan(fen, [/^bestmove (\S+)/.exec(last)?.[1] ?? ""])[0] ?? null;
+  }
+
+  private go(fen: string, opts: { nodes: number; multipv?: number; options?: Record<string, string> }): Promise<string[]> {
     const job = this.tail.then(async () => {
       await this.ready;
-      const lines = await this.run(
+      return this.run(
         [
           `setoption name MultiPV value ${opts.multipv ?? 1}`,
           ...Object.entries(opts.options ?? {}).map(([k, v]) => `setoption name ${k} value ${v}`),
@@ -65,7 +75,6 @@ export class Uci {
         ],
         (l) => l.startsWith("bestmove"), 90_000,
       );
-      return parseSearch(fen, lines);
     });
     this.tail = job.catch(() => {});
     return job;
@@ -115,7 +124,7 @@ export function finished(fen: string): Score | null {
 }
 
 const POOL = 3;
-const g = globalThis as unknown as { __stockfish?: Uci[]; __next?: number; __maia?: Uci | null };
+const g = globalThis as unknown as { __stockfish?: Uci[]; __next?: number; __playing?: Uci[]; __nextPlaying?: number; __maia?: Uci | null };
 
 function startStockfish(): Uci {
   if (env.stockfishPath) return new Uci(env.stockfishPath, [], "Stockfish", { Hash: "64" });
@@ -131,22 +140,46 @@ export function stockfish(fen: string, opts: { nodes: number; multipv?: number }
   return pool[i].search(fen, opts);
 }
 
+/** Engines kept for games in progress, so that reading a player's old games never makes them wait for a move. */
+export function stockfishNow(fen: string, opts: { nodes: number; multipv?: number }): Promise<Line[]> {
+  const pool = (g.__playing ??= []);
+  const i = (g.__nextPlaying = ((g.__nextPlaying ?? -1) + 1) % 2);
+  if (!pool[i] || pool[i].dead) pool[i] = startStockfish();
+  return pool[i].search(fen, opts);
+}
+
 export function stopEngines() {
-  for (const e of g.__stockfish ?? []) e?.stop();
+  for (const e of [...(g.__stockfish ?? []), ...(g.__playing ?? [])]) e?.stop();
+  g.__playing = undefined;
   g.__maia?.stop();
   g.__stockfish = undefined;
   g.__maia = undefined;
+}
+
+function maia(): Uci {
+  if (!g.__maia || g.__maia.dead) {
+    const [command, ...args] = env.maiaCommand!.split(/\s+/);
+    g.__maia = new Uci(command, args, "Maia", {}, 180_000);
+  }
+  return g.__maia;
+}
+
+/** One move a person at this Lichess rating might play here. Null when Maia is not set up or fails. */
+export async function humanMove(fen: string, elo: number): Promise<string | null> {
+  if (!env.maiaCommand) return null;
+  try {
+    return await maia().pick(fen, { Elo: String(elo), Temperature: "0.8" });
+  } catch (e) {
+    console.error("Maia is unavailable:", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /** Moves people at this Lichess rating tend to play. Null when Maia is not set up or fails. */
 export async function humanMoves(fen: string, elo: number): Promise<{ san: string; chance: number | null }[] | null> {
   if (!env.maiaCommand) return null;
   try {
-    if (!g.__maia || g.__maia.dead) {
-      const [command, ...args] = env.maiaCommand.split(/\s+/);
-      g.__maia = new Uci(command, args, "Maia", {}, 180_000);
-    }
-    const lines = await g.__maia.search(fen, { nodes: 1, multipv: 4, options: { Elo: String(elo) } });
+    const lines = await maia().search(fen, { nodes: 1, multipv: 4, options: { Elo: String(elo) } });
     return lines.map((l) => ({ san: l.moves[0], chance: l.chance }));
   } catch (e) {
     console.error("Maia is unavailable:", e instanceof Error ? e.message : e);

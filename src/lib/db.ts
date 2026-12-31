@@ -31,6 +31,7 @@ const SCHEMA = [
   `create table if not exists engine_cache (key text primary key, value jsonb not null)`,
   `alter table players add column if not exists speeds text not null default 'blitz,rapid,daily'`,
   `alter table moments add column if not exists rules int not null default 1`,
+  `alter table games add column if not exists live jsonb`,
 ];
 
 async function open(): Promise<Db> {

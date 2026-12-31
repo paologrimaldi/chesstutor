@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { post } from "@/lib/client";
 import { moveLabel, play } from "@/lib/position";
-import { autoFrames } from "@/lib/storyboard";
+import { autoFrames, momentName } from "@/lib/storyboard";
 import { themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
 import { Board } from "./Board";
 import { FrameControls } from "./Storyboard";
@@ -13,7 +13,7 @@ import { useWalk } from "./useWalk";
 type Item = { moment: Moment; chat: ChatEntry[] };
 type View = { path: Path; arrows: Arrow[]; squares: Highlight[] };
 
-export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null }) {
+export function GameReview(props: { items: Item[]; graph: number[]; side: Side; gameId: string; playerId: string; canAsk: boolean; counts: Record<string, number>; start: string | null; fixedSide?: boolean }) {
   const [current, setCurrent] = useState(Math.max(0, props.items.findIndex((i) => i.moment.id === props.start)));
   const item = props.items[current];
   const row = useRef<HTMLElement>(null);
@@ -29,7 +29,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
           <nav ref={row} className="moments" aria-label="Moments that mattered">
             {props.items.map((i, n) => (
               <button key={i.moment.id} aria-pressed={n === current} onClick={() => setCurrent(n)}>
-                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {themeName(i.moment.facts.theme)}
+                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {momentName(i.moment.facts)}
               </button>
             ))}
           </nav>
@@ -37,7 +37,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
         </>
       ) : <p className="empty">No costly mistakes in this game. Every move you made kept your chances within a few percent of the best one.</p>}
       <Graph graph={props.graph} plies={props.items.map((i) => i.moment.facts.ply)} current={current} onPick={setCurrent} />
-      <SideSwitch gameId={props.gameId} side={props.side} />
+      {!props.fixedSide && <SideSwitch gameId={props.gameId} side={props.side} />}
     </>
   );
 }
@@ -56,8 +56,9 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
           <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="half" />
           <polyline points={line} className="line" />
         </svg>
-        {plies.map((ply, n) => (
-          <button key={ply} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
+        {/* A move that was taken back can lie past the end of the game. */}
+        {plies.map((ply, n) => ply < graph.length && (
+          <button key={n} className="dot" aria-label={`Go to moment ${n + 1}`} aria-pressed={n === current} onClick={() => onPick(n)}
             style={{ left: `${(x(ply) / W) * 100}%`, top: `${100 - graph[ply]}%` }} />
         ))}
       </div>
@@ -65,10 +66,11 @@ function Graph({ graph, plies, current, onPick }: { graph: number[]; plies: numb
   );
 }
 
-function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string }) {
+/** One mistake: its pictures, the tutor's explanation and the talk about it. */
+export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }: Item & { side: Side; canAsk: boolean; seen: number; playerId: string; auto?: boolean }) {
   const { facts } = moment;
   const [explanation, setExplanation] = useState<Explanation | null>(moment.explanation);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(Boolean(auto));
   const [entries, setEntries] = useState(chat);
   const [busy, setBusy] = useState<"explain" | "chat" | null>(null);
   const [asked, setAsked] = useState("");
@@ -109,6 +111,9 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
     try { setExplanation(await post<Explanation>(`/api/moments/${moment.id}/explain`, {})); go(0); } catch (e) { setError((e as Error).message); }
     setBusy(null);
   }
+  // During a game, asking "why" is already asking for the explanation, so nothing is held back as a hint.
+  const begun = useRef(false);
+  useEffect(() => { if (auto && canAsk && !explanation && !begun.current) { begun.current = true; void explain(); } }, []);
   async function send(e: FormEvent) {
     e.preventDefault();
     const question = text.trim();
@@ -147,7 +152,7 @@ function MomentPanel({ moment, chat, side, canAsk, seen, playerId }: Item & { si
       </div>
 
       <div className="moment-text">
-        <p className="kind">{facts.theme === "other" ? themeName("other") : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}{facts.theme !== "other" && seen >= 3 && <span className="seen"> {seen} times in your games</span>}</p>
+        <p className="kind">{facts.theme === "other" ? momentName(facts) : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}{facts.theme !== "other" && seen >= 3 && <span className="seen"> {seen} times in your games</span>}</p>
         {!explanation ? (
           <>
             <h2>You played {facts.played}</h2>

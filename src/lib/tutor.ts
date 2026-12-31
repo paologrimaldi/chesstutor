@@ -106,7 +106,7 @@ const correction = (errors: string[]): ApiTurn => ({
 export function playerOf(game: Game) {
   return {
     elo: game.side === "white" ? game.whiteElo : game.blackElo,
-    site: game.source === "chesscom" ? "Chess.com" : game.source === "lichess" ? "Lichess" : "an unknown scale",
+    site: game.source === "chesscom" ? "Chess.com" : game.source === "lichess" || game.source === "tutor" ? "Lichess" : "an unknown scale",
   };
 }
 
