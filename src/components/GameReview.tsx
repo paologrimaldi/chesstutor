@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { post } from "@/lib/client";
 import { moveLabel, play } from "@/lib/position";
-import { autoFrames } from "@/lib/storyboard";
+import { autoFrames, momentName } from "@/lib/storyboard";
 import { themeName, type Arrow, type ChatEntry, type Explanation, type Highlight, type Moment, type Path, type Side } from "@/lib/types";
 import { Board } from "./Board";
 import { FrameControls } from "./Storyboard";
@@ -29,7 +29,7 @@ export function GameReview(props: { items: Item[]; graph: number[]; side: Side; 
           <nav ref={row} className="moments" aria-label="Moments that mattered">
             {props.items.map((i, n) => (
               <button key={i.moment.id} aria-pressed={n === current} onClick={() => setCurrent(n)}>
-                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {themeName(i.moment.facts.theme)}
+                <strong>{moveLabel(i.moment.facts.ply, i.moment.facts.played)}</strong> {momentName(i.moment.facts)}
               </button>
             ))}
           </nav>
@@ -151,7 +151,7 @@ export function MomentPanel({ moment, chat, side, canAsk, seen, playerId, auto }
       </div>
 
       <div className="moment-text">
-        <p className="kind">{facts.theme === "other" ? themeName("other") : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}{facts.theme !== "other" && seen >= 3 && <span className="seen"> {seen} times in your games</span>}</p>
+        <p className="kind">{facts.theme === "other" ? momentName(facts) : <a href={`/p/${playerId}/${facts.theme}`}>{themeName(facts.theme)}</a>}{facts.theme !== "other" && seen >= 3 && <span className="seen"> {seen} times in your games</span>}</p>
         {!explanation ? (
           <>
             <h2>You played {facts.played}</h2>

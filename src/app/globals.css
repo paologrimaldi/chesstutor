@@ -94,6 +94,7 @@ progress { width: 100%; accent-color: var(--action); }
 .games li + li { border-top: 1px solid var(--line); }
 .games a, .games div { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: .2rem 1rem; align-items: center; padding: .75rem 1rem; color: inherit; text-decoration: none; }
 .games a:hover { background: #e9f0f7; }
+.games time { white-space: nowrap; }
 .games small { display: block; color: var(--muted); font-size: .92rem; }
 .result { font-weight: 700; } .result.Won { color: var(--good); } .result.Lost { color: var(--danger); }
 
@@ -149,7 +150,7 @@ progress { width: 100%; accent-color: var(--action); }
 .dot[aria-pressed="true"] { background: var(--ink); }
 .whose { margin-top: 2rem; }
 
-@media (max-width: 34rem) { .games a, .games div { grid-template-columns: 4.2rem 1fr; } .games .note { grid-column: 2; } .moment-board .caption { font-size: 1.1rem; } .shell:has(.game-title) > main { padding-top: .7rem; } }
+@media (max-width: 34rem) { .frame-buttons { gap: .3rem; } .frame-buttons > button { padding: .5rem .6rem; font-size: .95rem; } .steps button { width: 1.2rem; height: 1.2rem; border-width: .27rem; } .games a, .games div { grid-template-columns: 4.2rem 1fr; } .games .note { grid-column: 2; } .moment-board .caption { font-size: 1.1rem; } .shell:has(.game-title) > main { padding-top: .7rem; } }
 @media (min-width: 34rem) {
   .fields { grid-template-columns: 1fr 1fr; }
   .cards, .examples { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
@@ -157,7 +158,9 @@ progress { width: 100%; accent-color: var(--action); }
 @media (min-width: 50rem) {
   .home { grid-template-columns: 1.1fr 1fr; align-items: start; gap: 3rem; }
   .first { grid-template-columns: minmax(0, 24rem) 1fr; align-items: center; gap: 2rem; padding: 1.5rem; }
-  .accounts { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); align-items: start; }
+  .accounts { grid-template-columns: 1fr 1fr; }
+  .accounts .file { grid-column: 1 / -1; }
+  .file form { grid-template-columns: 1fr 1fr auto; align-items: end; }
 }
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 14.5rem 1fr; }

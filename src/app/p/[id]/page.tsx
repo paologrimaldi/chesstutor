@@ -7,7 +7,7 @@ import { CONCEPTS } from "@/lib/concepts";
 import { buildReport, type Pattern, type Report } from "@/lib/patterns";
 import { play } from "@/lib/position";
 import { isScanning } from "@/lib/scan";
-import { getPlayer, listGames, playerMoments, scanCounts } from "@/lib/store";
+import { gamesBySource, getPlayer, listGames, playerMoments, scanCounts } from "@/lib/store";
 import { coverFrame } from "@/lib/storyboard";
 import { THEMES, type Moment } from "@/lib/types";
 
@@ -21,7 +21,7 @@ function habits(r: Report): string[] {
     const [phase, n] = Object.entries(r.phases).sort((a, b) => b[1] - a[1])[0];
     out.push(`${n} of your ${total} costly mistakes came in the ${phase}.`);
   }
-  if (r.lowClock.known >= 8) out.push(`${r.lowClock.low} of ${r.lowClock.known} came with less than a tenth of your time left.`);
+  if (r.lowClock.known >= 8 && r.lowClock.low >= r.lowClock.known / 10) out.push(`${r.lowClock.low} of ${r.lowClock.known} came with less than a tenth of your time left.`);
   if (r.leads.had >= 3) out.push(`You were clearly winning in ${r.leads.had} games and did not win ${r.leads.slipped} of them.`);
   return out;
 }
@@ -35,7 +35,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const player = await getPlayer(id);
   if (!player) notFound();
-  const [games, moments, counts] = await Promise.all([listGames(id), playerMoments(id), scanCounts(id)]);
+  const [games, moments, counts, sources] = await Promise.all([listGames(id), playerMoments(id), scanCounts(id), gamesBySource(id)]);
+  const off = Object.values(sources).reduce((a, b) => a + b, 0) - games.length;
   const report = buildReport(games, moments);
   const byId = new Map(moments.map((m) => [m.id, m]));
   const [first, ...rest] = report.patterns;
@@ -45,7 +46,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     <>
       <div className="head">
         <h1>What keeps costing you games</h1>
-        <p className="note">From {report.games} {report.games === 1 ? "game" : "games"}. <Link href="/accounts">Change accounts or speeds</Link></p>
+        <p className="note">From {report.games} {report.games === 1 ? "game" : "games"}{off > 0 && `, leaving out ${off} at speeds you turned off`}. <Link href="/accounts">Change accounts or speeds</Link></p>
       </div>
       <ScanStatus key={`${counts.total}-${isScanning(id)}`} player={id} initial={{ ...counts, running: isScanning(id) }} />
       {first ? (
