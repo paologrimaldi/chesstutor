@@ -68,3 +68,6 @@ export function describeMove(m: Move): string {
 export function moveLabel(ply: number, san: string): string {
   return `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? "." : "..."} ${san}`;
 }
+
+/** The same for every move order that reaches a position: the board, whose turn it is, castling and en passant. */
+export const positionKey = (fen: string): string => fen.split(" ").slice(0, 4).join(" ");
