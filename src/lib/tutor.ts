@@ -3,13 +3,13 @@ import { z } from "zod";
 import { checkHistory, checkMarks, checkScene, checkText, knownPositions } from "./checker";
 import { finished, stockfish, winChance } from "./engine";
 import { env } from "./env";
-import { play, toMove } from "./position";
+import { moveLabel, play, toMove } from "./position";
 import { CHAT_TASK, describeFacts, describeOutcome, describePath, EXPLAIN_TASK, PATTERN_TASK, PORTRAIT_TASK, SYSTEM } from "./prompts";
 import { CONCEPTS } from "./concepts";
 import { buildReport } from "./patterns";
 import { addUsage, appendChat, getChat, getPlayer, listGames, playerMoments, saveExplanation, saveNote, savePortrait, spentThisMonth, type ApiTurn } from "./store";
 import { deepen, describeStudy, reality, studied } from "./study";
-import { checkCastling, styleFacts, styleOf } from "./style";
+import { checkHabits, styleFacts, styleOf } from "./style";
 import { INSIGHTS, THEMES, type ChatEntry, type EngineLine, type Explanation, type Frame, type Game, type Moment, type MomentFacts, type Path, type PatternNote, type Player, type Portrait, type Study, type Theme } from "./types";
 
 /** Problems the player can do something about. The message is shown as is. */
@@ -271,6 +271,21 @@ async function write(moment: Moment, game: Game): Promise<Explanation> {
 const tooLong = (n: Record<string, unknown>, limits: [string, number][]) =>
   limits.flatMap(([field, limit]) => (words(String(n[field])) > limit * 1.2 ? [`${field} is too long. Use at most ${limit} words.`] : []));
 
+const MAX_CASES = 15;
+const byCost = (moments: Moment[]) => [...moments].sort((a, b) => (b.facts.winBefore - b.facts.winAfter) - (a.facts.winBefore - a.facts.winAfter));
+
+/** Every case of one kind of mistake, a line each, so that advice fits most of them and not only the costliest. */
+export function casesOf(moments: Moment[]): string {
+  const cases = moments.map(({ facts }) => {
+    const move = play(facts.fenBefore, [facts.played])!.steps[0].move;
+    const rank = Number(move.to[1]);
+    return { facts, across: facts.side === "white" ? rank >= 5 : rank <= 4 };
+  });
+  const lines = cases.slice(0, MAX_CASES).map(({ facts: f, across }) =>
+    `  - ${moveLabel(f.ply, f.played)} (${f.phase}, ${across ? "across the middle" : "in their own half"}), best reply ${f.refutation.moves[0] ?? "none"}; ${f.better[0].moves[0]} was better`);
+  return `${lines.join("\n")}\n  ${cases.filter((c) => c.across).length} of the ${cases.length} cross the middle of the board.`;
+}
+
 /** Looks at several moments of the same kind and says what connects them. */
 export async function explainPattern(player: Player, theme: Theme, moments: { moment: Moment; game: Game }[], total: number): Promise<PatternNote> {
   const deep = await Promise.all(moments.map(async ({ moment, game }) => {
@@ -278,9 +293,10 @@ export async function explainPattern(player: Player, theme: Theme, moments: { mo
     return { facts: deepen(moment.facts, study), study, game, happened: reality(moment.facts, game.pgn) };
   }));
   const body = deep.map(({ facts, study, game, happened }, i) => `MOMENT ${i + 1}\n${describeFacts(facts, playerOf(game))}\n\n${describeStudy(facts, study, happened)}`).join("\n\n");
-  const fens = deep.flatMap(({ facts, study }) => positionsOf(facts, study));
   const style = styleFacts(styleOf(await listGames(player.id)), true);
-  const prompt = `${body}\n\n${style.length ? `HOW THIS PLAYER PLAYS, counted over their games:\n${style.map((f) => `- ${f}`).join("\n")}\n\n` : ""}The kind of mistake is "${THEMES[theme]}". It came up ${total} times in the games that were scanned; these are the most costly.\n\n${PATTERN_TASK}`;
+  const all = byCost((await playerMoments(player.id)).filter((m) => m.facts.theme === theme));
+  const fens = [...deep.flatMap(({ facts, study }) => positionsOf(facts, study)), ...all.slice(0, MAX_CASES).flatMap((m) => knownPositions(m.facts))];
+  const prompt = `${body}\n\n${style.length ? `HOW THIS PLAYER PLAYS, counted over their games:\n${style.map((f) => `- ${f}`).join("\n")}\n\n` : ""}The kind of mistake is "${THEMES[theme]}". It came up ${total} times in the games that were scanned; the moments above are the most costly.\nALL CASES, most costly first:\n${casesOf(all)}\n\n${PATTERN_TASK}`;
   const note = await askChecked<z.infer<typeof Note>, PatternNote>("pattern", prompt, PATTERN_SCHEMA, Note, (n) => {
     const errors = [...checkText(Object.values(n).join("\n"), fens, { maxMoves: 0 }), ...tooLong(n, [["insight", 65], ["cause", 40], ["trigger", 25], ["habit", 20], ["plan", 50]])];
     return errors.length ? { errors } : { ok: { ...n, basedOn: moments.length } };
@@ -305,9 +321,10 @@ export async function portray(playerId: string): Promise<Portrait> {
   const deep = report.patterns.filter((p) => isStrategic(p.theme));
   const picks = [...deep.slice(0, 4).flatMap((p) => p.examples.slice(0, 2)), ...report.patterns.filter((p) => !isStrategic(p.theme)).slice(0, deep.length >= 3 ? 0 : 4).map((p) => p.examples[0])].map((id) => byId.get(id)!);
   const table = report.patterns.map((p) => `- ${THEMES[p.theme]}: ${p.count} times in ${p.games} games, cost about ${p.cost.toFixed(1)} points${isStrategic(p.theme) ? " (judgement)" : " (tactics)"}`).join("\n");
+  const cases = deep.slice(0, 4).map((p) => `${THEMES[p.theme]}, all cases, most costly first:\n${casesOf(p.examples.map((id) => byId.get(id)!))}`).join("\n");
   const shown = picks.map((m, i) => `MOMENT ${i + 1} (${THEMES[m.facts.theme as Theme]})\n${describeFacts(m.facts, playerOf(gameOf.get(m.gameId)!))}\nWHAT HAPPENED NEXT in the real game: ${reality(m.facts, gameOf.get(m.gameId)!.pgn).join(" ") || "unknown"}.`).join("\n\n");
-  const prompt = `HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}\n\nKINDS OF MISTAKES in ${report.games} games, most costly first:\n${table}\n${report.leads.had >= 3 ? `Clearly winning at some point in ${report.leads.had} games, not won in ${report.leads.slipped}.\n` : ""}\n${shown}\n\n${PORTRAIT_TASK}`;
-  const fens = picks.flatMap((m) => knownPositions(m.facts));
+  const prompt = `HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}\n\nKINDS OF MISTAKES in ${report.games} games, most costly first:\n${table}\n${report.leads.had >= 3 ? `Clearly winning at some point in ${report.leads.had} games, not won in ${report.leads.slipped}.\n` : ""}\n${cases ? `${cases}\n\n` : ""}${shown}\n\n${PORTRAIT_TASK}`;
+  const fens = [...picks, ...deep.slice(0, 4).flatMap((p) => p.examples.slice(0, MAX_CASES).map((id) => byId.get(id)!))].flatMap((m) => knownPositions(m.facts));
   const portrait = await askChecked<z.infer<typeof Report>, Portrait>("portrait", prompt, PORTRAIT_SCHEMA, Report, (r) => {
     const all = [r.style, r.strength, r.weakness, ...r.priorities.flatMap((p) => [p.title, p.why, p.how])];
     const errors = [...all.flatMap((t) => checkText(t, fens, { maxMoves: 1 })), ...(all.some((t) => /\bmoments? \d/i.test(t)) ? ["Do not write moment numbers in the text."] : []), ...tooLong(r, [["style", 60], ["strength", 35], ["weakness", 60]]),
@@ -315,7 +332,7 @@ export async function portray(playerId: string): Promise<Portrait> {
     if (r.priorities.some((p) => /\b[a-h][1-8]\b/.test(p.title))) errors.push("A priority title must fit many games, so it must not name a square.");
     if (r.priorities.some((p) => /\b[a-h][1-8]\b/.test(p.how))) errors.push("The how of a priority must work in many games, so it must not name squares or moves. Name the kind of position instead.");
     if (new Set(r.priorities.map((p) => picks[p.moment - 1]?.facts.theme)).size < Math.min(3, report.patterns.length)) errors.push("Each priority must be about a different kind of mistake.");
-    errors.push(...checkCastling(all.join("\n"), style.castles));
+    errors.push(...checkHabits(all.join("\n"), style));
     const judged = r.priorities.filter((p) => isStrategic(picks[p.moment - 1]?.facts.theme)).length;
     if (judged < Math.min(3, deep.length)) errors.push(`At least ${Math.min(3, deep.length)} of the priorities must be about a kind of mistake marked (judgement).`);
     if (r.priorities.some((p) => !picks[p.moment - 1])) errors.push(`moment must be a number from 1 to ${picks.length}.`);

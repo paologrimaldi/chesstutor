@@ -102,12 +102,17 @@ function habitual({ short, long }: Style["castles"]): string {
   return more + less >= MIN && more >= 2 * less ? ` ${wing[0].toUpperCase()}${wing.slice(1)} is your habit and ${other} is the exception.` : "";
 }
 
-/** Catches "you often castle long" when the player rarely does. */
-export function checkCastling(text: string, { short, long }: Style["castles"]): string[] {
-  return ([["long", long, short], ["short", short, long]] as const).flatMap(([wing, count, other]) => {
+/** Nobody starts clearly more of the trades. */
+const even = ({ all, started }: Style["trades"]): boolean => Math.abs(started / all - 0.5) <= 0.07;
+
+/** Catches habits that the counts deny: "you often castle long", or "you start many trades" at an even share. */
+export function checkHabits(text: string, { castles: { short, long }, trades }: Pick<Style, "castles" | "trades">): string[] {
+  const trader = /\byou (?:often |usually )?(?:start|begin|offer|initiate|seek) (?:many|most|a lot of|lots of|plenty of|few) (?:of the )?(?:piece )?trades\b|\byou (?:often|usually) (?:start|begin|offer|initiate) (?:the )?(?:piece )?trades\b/i;
+  const traded = trades.all && even(trades) && trader.test(text) ? ["The player starts about as many trades as their opponents, so trading is not a habit of theirs."] : [];
+  return [...traded, ...([["long", long, short], ["short", short, long]] as const).flatMap(([wing, count, other]) => {
     const claim = new RegExp(`\\bcastl\\w+ ${wing}\\b[^.]{0,30}\\b(?:often|usually|mostly|like to|habit)\\b|\\b(?:often|usually|mostly|like to) castl\\w+ ${wing}\\b`, "i");
     return count < other && claim.test(text) ? [`The player castled ${wing} ${count} times and the other way ${other} times, so castling ${wing} is not their habit.`] : [];
-  });
+  })];
 }
 
 const UNSURE = " Too few games to be sure.";
@@ -130,7 +135,10 @@ export function styleFacts(s: Style, sureOnly = false): string[] {
   compare(s.open, s.closed, "with an open centre", "with a locked centre");
   if (s.opposite.games >= MIN) say(`With kings castled on opposite sides you score ${pct(s.opposite)}% (${s.opposite.games} games).`, differ(s.opposite, rest(s.opposite)));
   if (s.kingPawns.games >= MIN) say(`In ${s.kingPawns.games} games you pushed a pawn in front of your own castled king by two squares or more. You scored ${pct(s.kingPawns)}% in them.`, differ(s.kingPawns, rest(s.kingPawns)));
-  if (s.trades.all >= 30) out.push(`You start ${Math.round((s.trades.started / s.trades.all) * 100)}% of the piece trades in your games.`);
+  if (s.trades.all >= 30) {
+    const share = Math.round((s.trades.started / s.trades.all) * 100);
+    out.push(`You start ${share}% of the piece trades in your games${even(s.trades) ? ", about as many as your opponents" : ""}.`);
+  }
   const kinds = ([["trade", "piece trades"], ["pawn", "quiet pawn moves"], ["piece", "quiet piece moves"]] as const).filter(([k]) => s.cost[k].moves >= 25).sort((a, b) => avg(s.cost[b[0]]) - avg(s.cost[a[0]]));
   if (kinds.length >= 2) out.push(`Winning chance lost per move, on average: ${kinds.map(([k, name]) => `${name} ${avg(s.cost[k]).toFixed(1)}%`).join(", ")}.`);
   const phases = (["opening", "middlegame", "endgame"] as const).filter((p) => s.phases[p].moves >= 25);
