@@ -100,7 +100,7 @@ function gainsReach({ move, fen }: Step): number {
 }
 
 /** Bumped when the rules below change, so that stored mistakes are named again. */
-export const RULES = 4;
+export const RULES = 5;
 
 /** "other" means that no rule fits. Such mistakes are never counted as a habit. */
 export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
@@ -145,5 +145,32 @@ export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
   const calm = f.phase === "middlegame" && !played.captured && !played.san.includes("+");
   const quietPiece = calm && best.piece !== "p" && best.piece !== "k" && !best.captured && !best.san.includes("+");
   if (quietPiece && gainsReach(good[0]) >= 3 && gainsReach(bad[0]) < 3) return "passive_plan";
-  return "other";
+  return positional(f, bad, good) ?? "other";
+}
+
+/** True when a capture is answered on the same square and neither side comes out ahead by more than a pawn. */
+function isTrade(steps: Step[]): boolean {
+  const [a, b] = steps;
+  if (!a.move.captured) return false;
+  return a.move.captured === "p" ? a.move.piece === "p" : b?.move.to === a.move.to && Boolean(b.move.captured) && Math.abs(VALUE[a.move.captured] - VALUE[a.move.piece]) <= 1;
+}
+
+/** Mistakes that cost no material at once. Each name states something that can be seen in the moves themselves. */
+function positional(f: Pick<MomentFacts, "side">, bad: Step[], good: Step[]): Theme | null {
+  const played = bad[0].move, best = good[0].move, reply = bad[1]?.move;
+  if (isTrade(bad) && played.captured !== "p" && !(isTrade(good) && best.to === played.to)) return "helpful_trade";
+  if (reply?.piece === "p" && played.piece !== "p" && !played.captured) {
+    // The pawn hits the very piece that has just moved, so that move was wasted.
+    if (new Chess(bad[1].fen).attackers(played.to, reply.color).includes(reply.to)) return "chased_piece";
+  }
+  if (isTrade(good) && !(played.captured && played.to === best.to)) return "skipped_trade";
+  const enemy = f.side === "white" ? "b" : "w";
+  if (best.piece === "p" && !best.captured && played.piece !== "p") {
+    const board = new Chess(good[0].fen);
+    const hits = board.board().flat().some((p) => p && p.color === enemy && p.type !== "k" && board.attackers(p.square, best.color).includes(best.to));
+    if (hits) return "missed_break";
+  }
+  if (played.piece === "p" && !played.captured && best.piece !== "p") return "early_push";
+  if (played.piece === best.piece && played.from === best.from && !played.captured && !best.captured && played.piece !== "p" && played.piece !== "k") return "wrong_square";
+  return null;
 }

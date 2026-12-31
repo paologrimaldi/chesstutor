@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { play } from "./position";
-import type { Arrow, Highlight, MomentFacts, Path } from "./types";
+import { read, type Reading } from "./positional";
+import type { Arrow, Highlight, MomentFacts, Path, Scene } from "./types";
 
 // Nothing the tutor writes reaches the player until it has passed through here.
 // We check what a chess board can settle: legal moves, where pieces stand, and claims of mate.
@@ -13,6 +14,10 @@ const MATE = /\b(?:is|are|gets?|be|been|being|was)\s+(?:check)?mated\b|\b(?:is|i
 const NAME = "(king|queen|rook|bishop|knight|pawn)";
 const ON = new RegExp(`(?:\\b(white|black)(?:['\u2019]s)?\\s+)?\\b${NAME}\\s+(?:is |sits |stands |lands |standing |sitting )?(?:on|at)\\s+([a-h][1-8])\\b`, "gi");
 const AT = new RegExp(`\\b([a-h][1-8])[- ]${NAME}\\b`, "gi");
+
+// Claims about pawns and files that the board settles as well.
+const PAWN = /\b(isolated|doubled|backward|passed)\s+(?:[a-h]-?)?pawns?\s+(?:is |are |stands? )?on\s+([a-h][1-8])\b/gi;
+const FILE = /\b(half-open|semi-open|open)\s+([a-h])(?:-|\s)file\b/gi;
 
 /** Every position the player could be shown for this moment. */
 export function knownPositions(facts: MomentFacts, extra: Path[] = []): string[] {
@@ -47,6 +52,17 @@ export function checkText(text: string, fens: string[], opts: { maxMoves?: numbe
   for (const [whole, square, piece] of text.matchAll(AT)) {
     if (!has(PIECES[piece.toLowerCase()], square.toLowerCase())) errors.push(`"${whole}" is wrong: there is no ${piece} on ${square} in the lines you were given.`);
   }
+  let readings: Reading[] | null = null;
+  const anywhere = (test: (r: Reading) => boolean) => (readings ??= fens.map(read)).some(test);
+  for (const [whole, kind, square] of text.matchAll(PAWN)) {
+    const key = kind.toLowerCase() as "isolated" | "doubled" | "backward" | "passed";
+    const at = square.toLowerCase();
+    if (!anywhere((r) => [...r.w[key], ...r.b[key]].includes(at as any))) errors.push(`"${whole}" is wrong: no pawn on ${at} is ${key} in the lines you were given.`);
+  }
+  for (const [whole, , letter] of text.matchAll(FILE)) {
+    const f = letter.toLowerCase();
+    if (!anywhere((r) => r.open.includes(f) || r.halfOpen.w.includes(f) || r.halfOpen.b.includes(f))) errors.push(`"${whole}" is wrong: both sides still have a pawn on that file in every line you were given.`);
+  }
   if (MATE.test(text) && !boards.some((b) => b.isCheckmate())) {
     errors.push("You mention mate, but no line you were given ends in checkmate.");
   }
@@ -62,6 +78,39 @@ export function checkMarks(arrows: Arrow[], squares: Highlight[], fen: string): 
   for (const a of arrows) {
     if (!/^[a-h][1-8]$/.test(a.from) || !/^[a-h][1-8]$/.test(a.to) || a.from === a.to) errors.push(`Arrow ${a.from} to ${a.to} is not between two squares.`);
     else if (!board.get(a.from as any)) errors.push(`Arrow ${a.from} to ${a.to} starts on an empty square in the position being shown.`);
+  }
+  return errors;
+}
+
+/** True when a piece of this kind could make the hop on an empty board. */
+function canHop(type: string, color: string, from: string, to: string): boolean {
+  const df = Math.abs(from.charCodeAt(0) - to.charCodeAt(0)), up = (Number(to[1]) - Number(from[1])) * (color === "w" ? 1 : -1), dr = Math.abs(up);
+  if (!df && !dr) return false;
+  if (type === "n") return df * dr === 2;
+  if (type === "b") return df === dr;
+  if (type === "r") return !df || !dr;
+  if (type === "q") return df === dr || !df || !dr;
+  if (type === "k") return df <= 1 && dr <= 1;
+  return df ? df === 1 && up === 1 : up === 1 || (up === 2 && from[1] === (color === "w" ? "2" : "7"));
+}
+
+export function checkScene(scene: Required<Scene>, fen: string): string[] {
+  const board = new Chess(fen);
+  const errors: string[] = [];
+  const real = (s: string) => /^[a-h][1-8]$/.test(s);
+  if (scene.routes.length > 2) errors.push("Use at most two routes on one picture.");
+  if (scene.focus.length > 12) errors.push("Focus on at most twelve squares.");
+  if (scene.labels.length > 2) errors.push("Use at most two labels on one picture.");
+  for (const s of [...scene.focus, ...scene.labels.map((l) => l.square)]) if (!real(s)) errors.push(`"${s}" is not a square.`);
+  for (const l of scene.labels) if (l.text.trim().split(/\s+/).length > 4) errors.push(`The label "${l.text}" is too long. Use at most three words.`);
+  for (const { stops } of scene.routes) {
+    const name = stops.join("-");
+    if (stops.length < 2 || !stops.every(real)) { errors.push(`Route ${name} must list at least two squares.`); continue; }
+    const piece = board.get(stops[0] as any);
+    if (!piece) { errors.push(`Route ${name} starts on an empty square in the position being shown.`); continue; }
+    for (let i = 1; i < stops.length; i++) if (!canHop(piece.type, piece.color, stops[i - 1], stops[i])) errors.push(`Route ${name}: that piece cannot go from ${stops[i - 1]} to ${stops[i]} in one move.`);
+    const end = board.get(stops.at(-1) as any);
+    if (end?.color === piece.color && end.type === "p") errors.push(`Route ${name} ends on a square held by its own pawn.`);
   }
   return errors;
 }

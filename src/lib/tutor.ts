@@ -1,12 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { checkMarks, checkText, knownPositions } from "./checker";
+import { checkMarks, checkScene, checkText, knownPositions } from "./checker";
 import { finished, stockfish, winChance } from "./engine";
 import { env } from "./env";
 import { play, toMove } from "./position";
-import { CHAT_TASK, describeFacts, describeOutcome, describePath, EXPLAIN_TASK, PATTERN_TASK, SYSTEM } from "./prompts";
-import { addUsage, appendChat, getChat, saveExplanation, saveNote, spentThisMonth, type ApiTurn } from "./store";
-import { THEMES, type ChatEntry, type EngineLine, type Explanation, type Game, type Moment, type MomentFacts, type Path, type PatternNote, type Player, type Theme } from "./types";
+import { CHAT_TASK, describeFacts, describeOutcome, describePath, EXPLAIN_TASK, PATTERN_TASK, PORTRAIT_TASK, SYSTEM } from "./prompts";
+import { buildReport } from "./patterns";
+import { addUsage, appendChat, getChat, getPlayer, listGames, playerMoments, saveExplanation, saveNote, savePortrait, spentThisMonth, type ApiTurn } from "./store";
+import { deepen, describeStudy, studied } from "./study";
+import { styleFacts, styleOf } from "./style";
+import { INSIGHTS, THEMES, type ChatEntry, type EngineLine, type Explanation, type Frame, type Game, type Moment, type MomentFacts, type Path, type PatternNote, type Player, type Portrait, type Study, type Theme } from "./types";
 
 /** Problems the player can do something about. The message is shown as is. */
 export class TutorError extends Error {}
@@ -19,7 +22,9 @@ const PRICES: Record<string, { in: number; out: number; read: number; write: num
 const MAX_ATTEMPTS = 3;
 const MAX_LOOKS = 6;
 /** Pictures further into a line than this stop looking like the same game. */
-const MAX_DEPTH = 6;
+const MAX_DEPTH = 8;
+/** Pictures of a plan may look further ahead. */
+const MAX_PLAN_DEPTH = 14;
 
 export function costOf(model: string, u: { input: number; output: number; cacheRead: number; cacheWrite: number }): number {
   const p = PRICES[model] ?? PRICES["claude-opus-5-6"];
@@ -30,25 +35,36 @@ const text = { type: "string" };
 const kind = { type: "string", enum: ["good", "danger", "idea"] };
 const object = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 const list = (items: unknown) => ({ type: "array", items });
-const marks = { arrows: list(object({ from: text, to: text, kind })), squares: list(object({ square: text, kind })) };
+const marks = { arrows: list(object({ from: text, to: text, kind })), squares: list(object({ square: text, kind })),
+  routes: list(object({ stops: list(text), kind })), focus: list(text), labels: list(object({ square: text, text })) };
 
+const shown = { line: { type: "string", enum: ["refutation", "better"] }, moves: { type: "integer" }, ...marks };
 const EXPLAIN_SCHEMA = object({
   mode: { type: "string", enum: ["hint_first", "direct"] }, hint: text, idea: text,
-  frames: list(object({ line: { type: "string", enum: ["refutation", "better"] }, moves: { type: "integer" }, ...marks, caption: text })),
+  frames: list(object({ ...shown, caption: text })),
+  insights: list(object({ about: { type: "string", enum: Object.keys(INSIGHTS) }, title: text, text, ...shown })),
   rule: text, question: text,
 });
 const CHAT_SCHEMA = object({ reply: text, show: { type: "boolean" }, path: list(text), ...marks });
-const PATTERN_SCHEMA = object({ insight: text, trigger: text, habit: text, question: text });
+const PATTERN_SCHEMA = object({ insight: text, cause: text, trigger: text, habit: text, plan: text, question: text });
+const PORTRAIT_SCHEMA = object({ style: text, strength: text, weakness: text, priorities: list(object({ title: text, why: text, how: text, moment: { type: "integer" } })) });
 
 const Kind = z.enum(["good", "danger", "idea"]);
-const Marks = { arrows: z.array(z.object({ from: z.string(), to: z.string(), kind: Kind })), squares: z.array(z.object({ square: z.string(), kind: Kind })) };
+const Marks = { arrows: z.array(z.object({ from: z.string(), to: z.string(), kind: Kind })), squares: z.array(z.object({ square: z.string(), kind: Kind })),
+  routes: z.array(z.object({ stops: z.array(z.string()), kind: Kind })).default([]), focus: z.array(z.string()).default([]), labels: z.array(z.object({ square: z.string(), text: z.string() })).default([]) };
+const Shown = { line: z.enum(["refutation", "better"]), moves: z.number().int(), ...Marks };
 export const Draft = z.object({
   mode: z.enum(["hint_first", "direct"]), hint: z.string(), idea: z.string().min(1),
-  frames: z.array(z.object({ line: z.enum(["refutation", "better"]), moves: z.number().int(), ...Marks, caption: z.string().min(1) })).min(1),
+  frames: z.array(z.object({ ...Shown, caption: z.string().min(1) })).min(1),
+  insights: z.array(z.object({ about: z.enum(Object.keys(INSIGHTS) as [keyof typeof INSIGHTS]), title: z.string().min(1), text: z.string().min(1), ...Shown })),
   rule: z.string().min(1), question: z.string(),
 });
 const Reply = z.object({ reply: z.string().min(1), show: z.boolean(), path: z.array(z.string()), ...Marks });
-const Note = z.object({ insight: z.string().min(1), trigger: z.string().min(1), habit: z.string().min(1), question: z.string().min(1) });
+const Note = z.object({ insight: z.string().min(1), cause: z.string().min(1), plan: z.string().min(1), trigger: z.string().min(1), habit: z.string().min(1), question: z.string().min(1) });
+const Report = z.object({
+  style: z.string().min(1), strength: z.string().min(1), weakness: z.string().min(1),
+  priorities: z.array(z.object({ title: z.string().min(1), why: z.string().min(1), how: z.string().min(1), moment: z.number().int() })).length(3),
+});
 const Look = z.object({ path: z.array(z.string()).min(1).max(30) });
 
 const LOOK_TOOL: Anthropic.Tool = {
@@ -112,31 +128,67 @@ export function playerOf(game: Game) {
 
 const words = (t: string) => t.trim().split(/\s+/).length;
 
-export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts): { explanation: Explanation } | { errors: string[] } {
-  const fens = knownPositions(facts);
+type Drawn = Required<Pick<Frame, "arrows" | "squares" | "routes" | "focus" | "labels">>;
+const drawing = ({ arrows, squares, routes, focus, labels }: Drawn): Drawn => ({ arrows, squares, routes, focus, labels });
+const checkDrawing = (d: Drawn, fen: string, fens: string[]) =>
+  [...checkMarks(d.arrows, d.squares, fen), ...checkScene(d, fen), ...checkText(d.labels.map((l) => l.text).join("\n"), fens)];
+
+export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts, study?: Study): { explanation: Explanation } | { errors: string[] } {
+  const fens = positionsOf(facts, study);
   const errors: string[] = [];
   if (draft.frames.length < 2 || draft.frames.length > 4) errors.push("Send two to four frames.");
-  const frames = draft.frames.map((f, i) => {
+  if (draft.insights.length < 2 || draft.insights.length > 3) errors.push("Send two or three insights.");
+  if (!draft.insights.some((i) => i.about === "plan" || i.about === "structure")) errors.push('One insight must be about "plan" or "structure".');
+  const picture = (f: { line: "refutation" | "better"; moves: number } & Drawn, caption: string, deepest: number, where: (e: string) => string) => {
     const line = f.line === "refutation" ? [facts.played, ...facts.refutation.moves] : facts.better[0].moves;
-    const where = (e: string) => `Frame ${i + 1}: ${e}`;
     if (f.moves < 0 || f.moves > line.length) errors.push(where(`moves must be between 0 and ${line.length} for that line.`));
+    else if (f.moves > deepest) errors.push(where(`moves is ${f.moves}. Show a position at most ${deepest} steps in.`));
     const path = line.slice(0, Math.max(0, Math.min(f.moves, line.length)));
-    if (f.moves > MAX_DEPTH) errors.push(where(`moves is ${f.moves}. Show a position at most ${MAX_DEPTH} steps in.`));
-    if (words(f.caption) > 30) errors.push(where("the caption is too long. Use at most 25 words."));
-    errors.push(...[
-      ...checkText(f.caption, fens, { maxMoves: 1 }),
-      ...checkMarks(f.arrows, f.squares, play(facts.fenBefore, path)!.fen),
-    ].map(where));
-    return { path, arrows: f.arrows, squares: f.squares, caption: f.caption };
+    errors.push(...checkDrawing(f, play(facts.fenBefore, path)!.fen, fens).map(where));
+    return { path, ...drawing(f), caption };
+  };
+  const frames = draft.frames.map((f, i) => {
+    const where = (e: string) => `Frame ${i + 1}: ${e}`;
+    if (words(f.caption) > 36) errors.push(where("the caption is too long. Use at most 30 words."));
+    errors.push(...checkText(f.caption, fens, { maxMoves: 1 }).map(where));
+    return picture(f, f.caption, MAX_DEPTH, where);
+  });
+  const insights = draft.insights.map((n, i) => {
+    const where = (e: string) => `Insight ${i + 1}: ${e}`;
+    if (words(n.text) > 95) errors.push(where("the text is too long. Use at most 80 words."));
+    if (words(n.title) > 11) errors.push(where("the title is too long. Use at most 8 words."));
+    errors.push(...checkText(`${n.title}\n${n.text}`, fens, { maxMoves: 3 }).map(where));
+    return { about: n.about, title: n.title, text: n.text, frame: picture(n, n.title, MAX_PLAN_DEPTH, where) };
   });
   errors.push(...checkText(draft.idea, fens, { maxMoves: 1 }), ...checkText([draft.hint, draft.question].join("\n"), fens, { maxMoves: 3 }));
-  if (words(draft.rule) > 15) errors.push("The rule is too long to remember. Use one sentence of at most 12 words.");
+  if (words(draft.rule) > 24) errors.push("The rule is too long to remember. Use one sentence of at most 20 words.");
   if (/\b[a-h][1-8]\b/.test(draft.rule)) errors.push("The rule must not name squares or moves.");
-  return errors.length ? { errors } : { explanation: { ...draft, frames } };
+  return errors.length ? { errors } : { explanation: { ...draft, frames, insights } };
+}
+
+/** Everything the tutor may refer to: the lines it was given, and what the opponent would do if the player passed. */
+function positionsOf(facts: MomentFacts, study: Study | undefined, extra: Path[] = []): string[] {
+  const threat = study?.threat ? play(study.threat.fen, study.threat.moves)!.steps.map((s) => s.fen) : [];
+  return [...knownPositions(facts, extra), ...threat];
+}
+
+/** What the player's other games say about this moment: how they tend to play, and earlier mistakes of the same kind. */
+async function background(moment: Moment, game: Game): Promise<string> {
+  const [games, moments] = await Promise.all([listGames(game.playerId), playerMoments(game.playerId)]);
+  const facts = styleFacts(styleOf(games));
+  const out = facts.length ? [`HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}`] : [];
+  const { theme } = moment.facts;
+  if (theme !== "other") {
+    const same = moments.filter((m) => m.facts.theme === theme && m.id !== moment.id);
+    if (same.length >= 2) {
+      out.push(`SAME KIND OF MISTAKE in ${same.length} other moments of ${games.length} games, for example: ${same.slice(0, 4).map((m) => `${m.facts.played} where ${m.facts.better[0].moves[0]} was better${m.facts.opening ? ` (${m.facts.opening})` : ""}`).join("; ")}.`);
+    }
+  }
+  return out.join("\n\n");
 }
 
 /** Asks until an answer passes its check, telling the tutor what was wrong each time. */
-async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => { ok: T } | { errors: string[] }): Promise<T> {
+export async function askChecked<S, T>(purpose: string, prompt: string, schema: object, shape: z.ZodType<S>, check: (draft: S) => { ok: T } | { errors: string[] }): Promise<T> {
   const messages: ApiTurn[] = [{ role: "user", content: prompt }];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const message = await ask(purpose, messages, schema);
@@ -152,29 +204,62 @@ async function askChecked<S, T>(purpose: string, prompt: string, schema: object,
 }
 
 export async function explain(moment: Moment, game: Game): Promise<Explanation> {
-  const prompt = `${describeFacts(moment.facts, playerOf(game))}\n\n${EXPLAIN_TASK}`;
+  const [study, about] = await Promise.all([studied(moment), background(moment, game)]);
+  const facts = deepen(moment.facts, study);
+  const prompt = [describeFacts(facts, playerOf(game)), describeStudy(facts, study), about, EXPLAIN_TASK].filter(Boolean).join("\n\n");
   const explanation = await askChecked("explain", prompt, EXPLAIN_SCHEMA, Draft, (draft) => {
-    const r = checkDraft(draft, moment.facts);
+    const r = checkDraft(draft, facts, study);
     return "explanation" in r ? { ok: r.explanation } : r;
   });
   await saveExplanation(moment.id, explanation);
   return explanation;
 }
 
+const tooLong = (n: Record<string, unknown>, limits: [string, number][]) =>
+  limits.flatMap(([field, limit]) => (words(String(n[field])) > limit * 1.2 ? [`${field} is too long. Use at most ${limit} words.`] : []));
+
 /** Looks at several moments of the same kind and says what connects them. */
 export async function explainPattern(player: Player, theme: Theme, moments: { moment: Moment; game: Game }[], total: number): Promise<PatternNote> {
-  const body = moments.map(({ moment, game }, i) => `MOMENT ${i + 1}\n${describeFacts(moment.facts, playerOf(game))}`).join("\n\n");
-  const fens = moments.flatMap(({ moment }) => knownPositions(moment.facts));
-  const prompt = `${body}\n\nThis kind of mistake came up ${total} times in the games that were scanned; these are the most costly.\n\n${PATTERN_TASK}`;
+  const deep = await Promise.all(moments.map(async ({ moment, game }) => {
+    const study = await studied(moment);
+    return { facts: deepen(moment.facts, study), study, game };
+  }));
+  const body = deep.map(({ facts, study, game }, i) => `MOMENT ${i + 1}\n${describeFacts(facts, playerOf(game))}\n\n${describeStudy(facts, study)}`).join("\n\n");
+  const fens = deep.flatMap(({ facts, study }) => positionsOf(facts, study));
+  const style = styleFacts(styleOf(await listGames(player.id)));
+  const prompt = `${body}\n\n${style.length ? `HOW THIS PLAYER PLAYS, counted over their games:\n${style.map((f) => `- ${f}`).join("\n")}\n\n` : ""}The kind of mistake is "${THEMES[theme]}". It came up ${total} times in the games that were scanned; these are the most costly.\n\n${PATTERN_TASK}`;
   const note = await askChecked<z.infer<typeof Note>, PatternNote>("pattern", prompt, PATTERN_SCHEMA, Note, (n) => {
-    const errors = checkText(Object.values(n).join("\n"), fens, { maxMoves: 0 });
-    for (const [field, limit] of [["insight", 45], ["trigger", 24], ["habit", 16]] as const) {
-      if (words(n[field]) > limit) errors.push(`${field} is too long. Use at most ${limit} words.`);
-    }
+    const errors = [...checkText(Object.values(n).join("\n"), fens, { maxMoves: 0 }), ...tooLong(n, [["insight", 65], ["cause", 40], ["trigger", 25], ["habit", 20], ["plan", 50]])];
     return errors.length ? { errors } : { ok: { ...n, basedOn: moments.length } };
   });
   await saveNote(player.id, theme, note);
   return note;
+}
+
+/** The coach's report on a player: how they play, what holds them back, and what to do about it. */
+export async function portray(playerId: string): Promise<Portrait> {
+  const [player, games, moments] = await Promise.all([getPlayer(playerId), listGames(playerId), playerMoments(playerId)]);
+  if (!player) throw new TutorError("That player does not exist any more. Reload the page.");
+  const facts = styleFacts(styleOf(games));
+  const report = buildReport(games, moments);
+  if (!facts.length || report.patterns.length < 2) throw new TutorError("There are too few games to describe how you play. Add more games first.");
+  const byId = new Map(moments.map((m) => [m.id, m]));
+  const gameOf = new Map(games.map((g) => [g.id, g]));
+  // The costliest moment of each of the leading patterns.
+  const picks = report.patterns.slice(0, 8).map((p) => byId.get(p.examples[0])!);
+  const table = report.patterns.map((p) => `- ${THEMES[p.theme]}: ${p.count} times in ${p.games} games, cost about ${p.cost.toFixed(1)} points`).join("\n");
+  const shown = picks.map((m, i) => `MOMENT ${i + 1} (${THEMES[m.facts.theme as Theme]})\n${describeFacts(m.facts, playerOf(gameOf.get(m.gameId)!))}`).join("\n\n");
+  const prompt = `HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}\n\nKINDS OF MISTAKES in ${report.games} games, most costly first:\n${table}\n${report.leads.had >= 3 ? `Clearly winning at some point in ${report.leads.had} games, not won in ${report.leads.slipped}.\n` : ""}\n${shown}\n\n${PORTRAIT_TASK}`;
+  const fens = picks.flatMap((m) => knownPositions(m.facts));
+  const portrait = await askChecked<z.infer<typeof Report>, Portrait>("portrait", prompt, PORTRAIT_SCHEMA, Report, (r) => {
+    const all = [r.style, r.strength, r.weakness, ...r.priorities.flatMap((p) => [p.title, p.why, p.how])];
+    const errors = [...all.flatMap((t) => checkText(t, fens, { maxMoves: 1 })), ...tooLong(r, [["style", 60], ["strength", 35], ["weakness", 60]]),
+      ...r.priorities.flatMap((p) => tooLong(p, [["title", 8], ["why", 45], ["how", 55]]))];
+    if (r.priorities.some((p) => !picks[p.moment - 1])) errors.push(`moment must be a number from 1 to ${picks.length}.`);
+    return errors.length ? { errors } : { ok: { ...r, priorities: r.priorities.map((p) => ({ ...p, moment: picks[p.moment - 1].id })), games: report.games } };
+  });
+  await savePortrait(playerId, portrait);
+  return portrait;
 }
 
 async function evaluate(facts: MomentFacts, path: Path): Promise<EngineLine | null> {
@@ -201,8 +286,8 @@ async function look(facts: MomentFacts, path: Path): Promise<{ text: string; pat
 const startsWith = (line: Path, path: Path) => path.every((m, i) => line[i] === m);
 
 export async function chat(moment: Moment, game: Game, question: string, shownPath: Path): Promise<ChatEntry[]> {
-  const { facts } = moment;
-  const saved = await getChat(moment.id);
+  const [study, saved] = await Promise.all([studied(moment), getChat(moment.id)]);
+  const facts = deepen(moment.facts, study);
   const fresh: ApiTurn[] = [];
   const explored: Path[] = saved.entries.flatMap((e) => (e.board ? [e.board.path] : []));
   // Lines looked up earlier in this conversation stay valid evidence.
@@ -214,10 +299,11 @@ export async function chat(moment: Moment, game: Game, question: string, shownPa
 
   let context = "";
   if (!saved.api.length) {
-    context = `${describeFacts(facts, playerOf(game))}\n\n`;
+    const about = await background(moment, game);
+    context = `${describeFacts(facts, playerOf(game))}\n\n${describeStudy(facts, study)}\n\n${about ? `${about}\n\n` : ""}`;
     if (moment.explanation) {
       const e = moment.explanation;
-      context += `You already told the player this.\nIdea: ${e.idea}\nPictures: ${e.frames.map((f) => f.caption).join(" ")}\nRule: ${e.rule}\nYour question to them: ${e.question}\n\n`;
+      context += `You already told the player this.\nIdea: ${e.idea}\nPictures: ${e.frames.map((f) => f.caption).join(" ")}\n${(e.insights ?? []).map((n) => `${n.title}: ${n.text}\n`).join("")}Rule: ${e.rule}\nYour question to them: ${e.question}\n\n`;
     }
     context += `${CHAT_TASK}\n\n`;
   }
@@ -258,16 +344,17 @@ export async function chat(moment: Moment, game: Game, question: string, shownPa
     attempt++;
     const parsed = Reply.safeParse(readJson(message));
     if (!parsed.success) continue;
-    const { reply, show, path, arrows, squares } = parsed.data;
+    const { reply, show, path } = parsed.data;
     const target = show ? play(facts.fenBefore, path) : null;
-    const errors = checkText(reply, knownPositions(facts, show && target ? [...explored, path] : explored), { maxMoves: 5 });
+    const fens = [...positionsOf(facts, study, show && target ? [...explored, path] : explored), ...knownPositions(moment.facts)];
+    const errors = checkText(reply, fens, { maxMoves: 5 });
     if (show && !target) errors.push("path contains an illegal move.");
-    if (target) errors.push(...checkMarks(arrows, squares, target.fen));
+    if (target) errors.push(...checkDrawing(parsed.data, target.fen, fens));
     fresh.push({ role: "assistant", content: message.content });
     if (errors.length) { fresh.push(correction(errors)); continue; }
     const entries: ChatEntry[] = [
       { role: "player", text: question, board: shownPath.length ? { path: shownPath, arrows: [], squares: [] } : null },
-      { role: "tutor", text: reply, board: target ? { path, arrows, squares } : null },
+      { role: "tutor", text: reply, board: target ? { path, ...drawing(parsed.data) } : null },
     ];
     await appendChat(moment.id, entries, fresh);
     return entries;
