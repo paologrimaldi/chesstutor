@@ -35,6 +35,10 @@ export function takesLoose({ move }: Step): boolean {
   return !guards.length || VALUE[move.captured] > VALUE[move.piece];
 }
 
+/** True when a move takes anything, pawns included, that nobody guards. */
+const takesFree = ({ move }: Step): boolean =>
+  Boolean(move.captured) && !new Chess(move.before).attackers(move.to, move.color === "w" ? "b" : "w").length;
+
 /**
  * Where a line's material result becomes visible. Quiet moves are followed too, because a piece is often
  * lost a few moves later. Points in the middle of a trade, or after a check, do not count.
@@ -71,11 +75,13 @@ function besiegers(fen: string, color: Color): { count: number; queen: boolean }
 }
 
 function kingTrouble(bad: Step[], good: Step[], me: Color): boolean {
-  if (bad.filter((s) => s.move.color !== me && s.move.san.includes("+")).length >= 2) return true;
   if (good[0].move.san.startsWith("O-O")) return true;
-  const after = besiegers(bad[Math.min(3, bad.length - 1)].fen, me);
-  const instead = besiegers(good[Math.min(3, good.length - 1)].fen, me);
-  return after.queen && after.count >= 3 && after.count > instead.count;
+  // The strongest grip in the first few moves: a check or a pawn move can hide it for a moment.
+  const worst = (steps: Step[]) => steps.slice(0, 4).map((x) => besiegers(x.fen, me)).reduce((x, y) => (y.count > x.count ? y : x));
+  const after = worst(bad), instead = worst(good);
+  // Checks alone can be part of a fight elsewhere, so the attackers must be near the king as well.
+  const checks = bad.filter((s) => s.move.color !== me && s.move.san.includes("+")).length;
+  return after.queen && after.count >= 3 && (checks >= 2 || after.count > instead.count);
 }
 
 const isMinor = (m: Move) => m.piece === "n" || m.piece === "b";
@@ -94,7 +100,7 @@ function gainsReach({ move, fen }: Step): number {
 }
 
 /** Bumped when the rules below change, so that stored mistakes are named again. */
-export const RULES = 2;
+export const RULES = 3;
 
 /** "other" means that no rule fits. Such mistakes are never counted as a habit. */
 export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
@@ -107,14 +113,16 @@ export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
   // Material that would have gone either way does not explain this mistake.
   const swing = lost + won;
   const reply = bad[1];
+  // One pawn counts as the reason only when the chance of winning dropped sharply as well.
+  const enough = f.winBefore - f.winAfter >= 15 ? 1 : 2;
 
   const mateFor = f.better[0].mate;
   if (mateFor !== null && mateFor > 0 && mateFor <= 5) return "missed_mate";
   if (f.refutation.mate !== null && f.refutation.mate < 0 && f.refutation.mate >= -6) return "allowed_mate";
 
-  if (reply && lost >= 2 && swing >= 2) {
+  if (reply && lost >= enough && swing >= enough) {
     if (bad[0].move.captured && reply.move.to === bad[0].move.to) return "losing_capture";
-    if (takesLoose(reply)) return "hanging_piece";
+    if (takesLoose(reply) || takesFree(reply)) return "hanging_piece";
     if (isFork(reply) || (bad[3] && isFork(bad[3]))) return "allowed_fork";
     return "overlooked_tactic";
   }
@@ -123,11 +131,13 @@ export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
     if (isFork(good[0])) return "missed_fork";
     return "missed_tactic";
   }
+  if (enough === 1 && won >= 1 && takesFree(good[0])) return "free_piece";
   if (f.phase === "endgame") return "endgame";
   if (kingTrouble(bad, good, me)) return "king_safety";
   const played = bad[0].move, best = good[0].move;
   if (f.phase === "opening" && develops(best) && !develops(played)) return "development";
-  const quietPiece = best.piece !== "p" && best.piece !== "k" && !best.captured && !best.san.includes("+");
+  const calm = f.phase === "middlegame" && !played.captured && !played.san.includes("+");
+  const quietPiece = calm && best.piece !== "p" && best.piece !== "k" && !best.captured && !best.san.includes("+");
   if (quietPiece && gainsReach(good[0]) >= 3 && gainsReach(bad[0]) < 3) return "passive_plan";
   return "other";
 }
