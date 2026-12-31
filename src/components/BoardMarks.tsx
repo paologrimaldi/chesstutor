@@ -49,17 +49,17 @@ function Rod({ points, kind, delay, thin, taken }: { points: Pt[]; kind: Mark; d
   );
 }
 
-/** The piece itself travels its route once, then waits on the last square. */
-function Traveller({ route, view, code, delay }: { route: Route; view: View; code: string; delay: number }) {
+/** The piece itself travels its route once, then waits on the last square. If a piece stands there, it fades so that both stay readable. */
+function Traveller({ route, view, code, delay, taken }: { route: Route; view: View; code: string; delay: number; taken: boolean }) {
   const ref = useRef<HTMLImageElement>(null);
   const pts = route.stops.map((s) => spot(s, view));
   const at = ([x, y]: Pt) => `translate(${x - 50}%, ${y - 50}%)`;
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const run = ref.current?.animate(pts.map((p) => ({ transform: at(p), easing: "ease-in-out" })), { duration: 650 * (pts.length - 1), delay: delay * 1000, fill: "backwards" });
+    const run = ref.current?.animate([...pts.map((p) => ({ transform: at(p), opacity: 1, easing: "ease-in-out" })), ...(taken ? [{ transform: at(pts.at(-1)!), opacity: 0 }] : [])], { duration: 650 * (pts.length - (taken ? 0 : 1)), delay: delay * 1000, fill: "backwards" });
     return () => run?.cancel();
   }, []);
-  return <img ref={ref} className="traveller" src={`/art/${code}.webp`} alt="" style={{ transform: at(pts.at(-1)!) }} />;
+  return <img ref={ref} className="traveller" src={`/art/${code}.webp`} alt="" style={{ transform: at(pts.at(-1)!), opacity: taken ? 0 : undefined }} />;
 }
 
 export function BoardMarks({ view, story, small, arrows, squares, routes, focus, labels, pieceAt }: Required<Extras> & {
@@ -114,7 +114,7 @@ export function BoardMarks({ view, story, small, arrows, squares, routes, focus,
           </g>
         ))}
       </svg>
-      {routes.map((r, i) => { const code = pieceAt(r.stops[0]); return code && <Traveller key={r.stops.join()} route={r} view={view} code={code} delay={afterArrows + i * 1.2} />; })}
+      {routes.map((r, i) => { const code = pieceAt(r.stops[0]); return code && <Traveller key={r.stops.join()} taken={Boolean(pieceAt(r.stops.at(-1)!))} route={r} view={view} code={code} delay={afterArrows + i * 1.2} />; })}
       {pins.map((p) => <span key={p.square} className="pin" style={{ left: `${(p.x + p.w / 2) / 8}%`, top: `${p.y / 8}%`, animationDelay: `${afterAll}s` }}>{p.text}</span>)}
     </div>
   );
