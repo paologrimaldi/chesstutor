@@ -89,6 +89,9 @@ describe("naming mistakes", () => {
     ["a missed pawn", "free_piece", facts({ side: "white", phase: "opening", ply: 6, fenBefore: "rnbqkbnr/ppp2ppp/8/4p3/3pP3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4", played: "Nbd2", better: [line("Nxe5 Ne7 f4 Nec6 Nf3 Be7 Be2 f5 O-O O-O c3 Kh8".split(" "))], refutation: line("f6 Be2 Nh6 O-O Nf7 Ne1 Be6 c3 c5 cxd4 cxd4 Bg4".split(" ")) })],
     ["a missed pawn that hardly mattered", "other", facts({ side: "white", ply: 6, winBefore: 60, winAfter: 50, fenBefore: "rnbqkbnr/ppp2ppp/8/4p3/3pP3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4", played: "Nbd2", better: [line(["Nxe5", "Be6", "Nf3"])], refutation: line(["f6", "Be2"]) })],
     ["a bishop given up for two pawns", "losing_capture", facts({ side: "white", fenBefore: "5rk1/5pp1/7p/8/8/4B3/3Q1PPP/6K1 w - - 0 1", played: "Bxh6", better: [line(["h3", "Rd8"])], refutation: line(["gxh6", "Qxh6", "f6", "h3"]) })],
+    ["a queen left untaken, though a pawn was lost as well", "free_piece", facts({ side: "black", phase: "endgame", fenBefore: "4k3/p3n3/6Q1/8/8/8/6PP/R5K1 b - - 0 1", played: "Kd8", better: [line(["Nxg6", "Rxa7"])], refutation: line(["Rxa7", "Nxg6", "h3"]) })],
+    ["a piece taken with the wrong piece", "other", facts({ side: "white", fenBefore: "3r2k1/5ppp/8/8/3P4/2N5/4bPPP/3Q2K1 w - - 0 1", played: "Qxe2", better: [line(["Nxe2", "h6", "h3"])], refutation: line(["Rxd4", "h3"]) })],
+    ["a pawn that falls much later", "other", facts({ side: "white", fenBefore: "3r2k1/5ppp/8/8/3P4/2N5/5PPP/3R2K1 w - - 0 1", played: "h3", better: [line(["d5", "h6"])], refutation: line(["h6", "Kh2", "Kh7", "g3", "Rxd4", "Rxd4", "g6", "Rd1"]) })],
   ])("names %s", (_, theme, f) => expect(themeOf(f)).toBe(theme));
   it.each([
     ["development", facts({ side: "white", phase: "opening", ply: 4, fenBefore: "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3", played: "Qg4", better: [line(["Nc3", "Nc6"])], refutation: line(["Nf6", "Qf3"]) })],

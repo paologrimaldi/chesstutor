@@ -100,7 +100,7 @@ function gainsReach({ move, fen }: Step): number {
 }
 
 /** Bumped when the rules below change, so that stored mistakes are named again. */
-export const RULES = 3;
+export const RULES = 4;
 
 /** "other" means that no rule fits. Such mistakes are never counted as a habit. */
 export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
@@ -120,21 +120,27 @@ export function themeOf(f: Omit<MomentFacts, "theme">): Theme | "other" {
   if (mateFor !== null && mateFor > 0 && mateFor <= 5) return "missed_mate";
   if (f.refutation.mate !== null && f.refutation.mate < 0 && f.refutation.mate >= -6) return "allowed_mate";
 
-  if (reply && lost >= enough && swing >= enough) {
-    if (bad[0].move.captured && reply.move.to === bad[0].move.to) return "losing_capture";
+  const best = good[0].move, played = bad[0].move;
+  const missed = (): Theme | null => {
+    // The player who took the piece, only with the wrong one, did not miss it.
+    const sameCapture = played.captured && played.to === best.to;
+    if (won >= 2 && swing >= 2) return takesLoose(good[0]) && !sameCapture ? "free_piece" : isFork(good[0]) ? "missed_fork" : "missed_tactic";
+    return enough === 1 && won >= 1 && takesFree(good[0]) && !sameCapture ? "free_piece" : null;
+  };
+  const allowed = (): Theme | null => {
+    if (!reply || lost < enough || swing < enough) return null;
+    // A single pawn that falls much later is a slow loss, not a tactic.
+    if (lost < 2 && !reply.move.captured && !bad[3]?.move.captured) return null;
+    if (played.captured && reply.move.to === played.to) return "losing_capture";
     if (takesLoose(reply) || takesFree(reply)) return "hanging_piece";
     if (isFork(reply) || (bad[3] && isFork(bad[3]))) return "allowed_fork";
     return "overlooked_tactic";
-  }
-  if (won >= 2 && swing >= 2) {
-    if (takesLoose(good[0])) return "free_piece";
-    if (isFork(good[0])) return "missed_fork";
-    return "missed_tactic";
-  }
-  if (enough === 1 && won >= 1 && takesFree(good[0])) return "free_piece";
+  };
+  // Whichever was worth more explains the mistake.
+  const byMaterial = won > lost ? missed() ?? allowed() : allowed() ?? missed();
+  if (byMaterial) return byMaterial;
   if (f.phase === "endgame") return "endgame";
   if (kingTrouble(bad, good, me)) return "king_safety";
-  const played = bad[0].move, best = good[0].move;
   if (f.phase === "opening" && develops(best) && !develops(played)) return "development";
   const calm = f.phase === "middlegame" && !played.captured && !played.san.includes("+");
   const quietPiece = calm && best.piece !== "p" && best.piece !== "k" && !best.captured && !best.san.includes("+");
