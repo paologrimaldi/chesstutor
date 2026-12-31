@@ -96,6 +96,20 @@ export function differ(a: Scored, b: Scored): boolean {
   if (a.games < MIN || b.games < MIN) return false;
   return Math.abs(a.points / a.games - b.points / b.games) > 2 * Math.sqrt(0.25 / a.games + 0.25 / b.games);
 }
+/** Which wing the king usually goes to, in words, so that a raw count is not misread as a habit. */
+function habitual({ short, long }: Style["castles"]): string {
+  const [more, less, wing, other] = short >= long ? [short, long, "short", "long"] : [long, short, "long", "short"];
+  return more + less >= MIN && more >= 2 * less ? ` ${wing[0].toUpperCase()}${wing.slice(1)} is your habit and ${other} is the exception.` : "";
+}
+
+/** Catches "you often castle long" when the player rarely does. */
+export function checkCastling(text: string, { short, long }: Style["castles"]): string[] {
+  return ([["long", long, short], ["short", short, long]] as const).flatMap(([wing, count, other]) => {
+    const claim = new RegExp(`\\bcastl\\w+ ${wing}\\b[^.]{0,30}\\b(?:often|usually|mostly|like to|habit)\\b|\\b(?:often|usually|mostly|like to) castl\\w+ ${wing}\\b`, "i");
+    return count < other && claim.test(text) ? [`The player castled ${wing} ${count} times and the other way ${other} times, so castling ${wing} is not their habit.`] : [];
+  });
+}
+
 const UNSURE = " Too few games to be sure.";
 
 /**
@@ -106,7 +120,7 @@ export function styleFacts(s: Style, sureOnly = false): string[] {
   if (s.games < 8) return [];
   const out: string[] = [];
   const { short, long, never } = s.castles;
-  out.push(`In ${s.games} games you castled short ${short} times, long ${long} times, and never castled in ${never}.`);
+  out.push(`In ${s.games} games you castled short ${short} times, long ${long} times, and never castled in ${never}.${habitual(s.castles)}`);
   const rest = (a: Scored): Scored => ({ games: s.games - a.games, points: s.points - a.points });
   const say = (text: string, sure: boolean) => { if (sure) out.push(text); else if (!sureOnly) out.push(text + UNSURE); };
   const compare = (a: Scored, b: Scored, x: string, y: string) => {

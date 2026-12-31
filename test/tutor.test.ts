@@ -5,7 +5,8 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { stopEngines } from "@/lib/engine";
 import { addGames, getChat, getGame, getMoment, saveAnalysis, spentThisMonth, upsertPlayer } from "@/lib/store";
-import { chat, explain } from "@/lib/tutor";
+import { checkCastling } from "@/lib/style";
+import { chat, checkAnswer, explain } from "@/lib/tutor";
 import type { Game, Moment } from "@/lib/types";
 
 // A stand-in for the Claude API that replays scripted answers. It tests our side of the conversation:
@@ -121,4 +122,21 @@ it("stops at the monthly limit without calling Claude", async () => {
   await expect(explain(moment, game)).rejects.toThrow("limit");
   expect(seen).toHaveLength(0);
   delete process.env.MONTHLY_AI_LIMIT_USD;
+});
+
+it("tests the answer to its question with Stockfish", async () => {
+  // Taking the queen after the check wins it; stepping away with the rook lets the queen escape or worse.
+  const facts = moment.facts;
+  expect(await checkAnswer("Which piece can your knight capture next?", { moves: ["Ne7+", "Kf8", "Nxc8"], kind: "good_move" }, facts)).toEqual([]);
+  expect((await checkAnswer("Which pawn can your rook take?", { moves: ["Ne7+", "Kf8", "Nxg6+"], kind: "good_move" }, facts))[0]).toMatch(/illegal/);
+  expect((await checkAnswer("Where should the knight go?", { moves: ["Ne7+", "Kf8", "Nf5"], kind: "good_move" }, facts))[0]).toMatch(/Nf5.*mistake.*Nxc8/);
+  expect((await checkAnswer("Why does the capture fail?", { moves: ["Ne7+", "Kf8", "Nxc8"], kind: "bad_move" }, facts))[0]).toMatch(/good move/);
+  expect(await checkAnswer("Which pawn can your queen capture?", { moves: [], kind: "not_a_move" }, facts)).toHaveLength(1);
+  expect(await checkAnswer("Which pawn has no guard?", { moves: [], kind: "not_a_move" }, facts)).toEqual([]);
+}, 60_000);
+
+it("rejects a castling habit the games do not show", () => {
+  const castles = { short: 20, long: 5, never: 3 };
+  expect(checkCastling("Then castle long, which you already do often.", castles)).toHaveLength(1);
+  expect(checkCastling("You usually castle short. Castle long only when the centre is closed.", castles)).toEqual([]);
 });

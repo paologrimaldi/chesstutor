@@ -9,7 +9,7 @@ import { CONCEPTS } from "./concepts";
 import { buildReport } from "./patterns";
 import { addUsage, appendChat, getChat, getPlayer, listGames, playerMoments, saveExplanation, saveNote, savePortrait, spentThisMonth, type ApiTurn } from "./store";
 import { deepen, describeStudy, reality, studied } from "./study";
-import { styleFacts, styleOf } from "./style";
+import { checkCastling, styleFacts, styleOf } from "./style";
 import { INSIGHTS, THEMES, type ChatEntry, type EngineLine, type Explanation, type Frame, type Game, type Moment, type MomentFacts, type Path, type PatternNote, type Player, type Portrait, type Study, type Theme } from "./types";
 
 /** Problems the player can do something about. The message is shown as is. */
@@ -44,7 +44,7 @@ const EXPLAIN_SCHEMA = object({
   mode: { type: "string", enum: ["hint_first", "direct"] }, hint: text, idea: text,
   frames: list(object({ ...shown, caption: text })),
   insights: list(object({ about: { type: "string", enum: Object.keys(INSIGHTS) }, title: text, text, ...shown })),
-  rule: text, question: text,
+  rule: text, question: text, answer: object({ moves: list(text), kind: { type: "string", enum: ["good_move", "bad_move", "not_a_move"] } }),
 });
 const CHAT_SCHEMA = object({ reply: text, show: { type: "boolean" }, path: list(text), ...marks });
 const PATTERN_SCHEMA = object({ insight: text, cause: text, trigger: text, habit: text, plan: text, question: text });
@@ -59,6 +59,7 @@ export const Draft = z.object({
   frames: z.array(z.object({ ...Shown, caption: z.string().min(1) })).min(1),
   insights: z.array(z.object({ about: z.enum(Object.keys(INSIGHTS) as [keyof typeof INSIGHTS]), title: z.string().min(1), text: z.string().min(1), ...Shown })),
   rule: z.string().min(1), question: z.string(),
+  answer: z.object({ moves: z.array(z.string()).max(20), kind: z.enum(["good_move", "bad_move", "not_a_move"]) }).default({ moves: [], kind: "not_a_move" }),
 });
 const Reply = z.object({ reply: z.string().min(1), show: z.boolean(), path: z.array(z.string()), ...Marks });
 const Note = z.object({ insight: z.string().min(1), cause: z.string().min(1), plan: z.string().min(1), trigger: z.string().min(1), habit: z.string().min(1), question: z.string().min(1) });
@@ -172,7 +173,27 @@ export function checkDraft(draft: z.infer<typeof Draft>, facts: MomentFacts, stu
   if (/\bin (?:the|your|this) game\b|\bgame line\b/i.test(draft.question)) errors.push(...checkHistory(draft.question));
   if (words(draft.rule) > 24) errors.push("The rule is too long to remember. Use one sentence of at most 20 words.");
   if (/\b[a-h][1-8]\b/.test(draft.rule)) errors.push("The rule must not name squares or moves.");
-  return errors.length ? { errors } : { explanation: { ...draft, frames, insights } };
+  const { mode, hint, idea, rule, question } = draft;
+  return errors.length ? { errors } : { explanation: { mode, hint, idea, frames, insights, rule, question } };
+}
+
+/** A question whose answer is a move must not teach a blunder, so Stockfish plays that move first. */
+export async function checkAnswer(question: string, answer: z.infer<typeof Draft>["answer"], facts: MomentFacts): Promise<string[]> {
+  const { moves, kind } = answer;
+  if (kind === "not_a_move" || !moves.length) {
+    return /\b(?:captur\w*|tak(?:e|es|ing)|push(?:es|ing)?|recaptur\w*)\b/i.test(question) || kind !== "not_a_move"
+      ? ["The question is about a move, so answer.moves must hold the moves that lead to it, ending with the move that answers it."] : [];
+  }
+  const before = moves.slice(0, -1), last = moves[moves.length - 1];
+  const start = play(facts.fenBefore, before);
+  if (!start || !play(facts.fenBefore, moves)) return ["answer.moves contains an illegal move."];
+  const [best, after] = await Promise.all([evaluate(facts, before), evaluate(facts, moves)]);
+  const lost = (best!.win - after!.win) * (toMove(start.fen) === facts.side ? 1 : -1);
+  if (kind === "good_move" && lost >= 10) {
+    return [`The question leads the student to ${last}, which is a mistake there: ${[last, ...after!.moves.slice(0, 3)].join(" ")} follows, and ${best!.moves[0]} was the right move. Ask something else.`];
+  }
+  if (kind === "bad_move" && lost < 10) return [`The question presents ${last} as a mistake, but it is a good move there. Ask something else.`];
+  return [];
 }
 
 /** Everything the tutor may refer to: the lines it was given, and what the opponent would do if the player passed. */
@@ -189,7 +210,8 @@ async function background(moment: Moment, game: Game): Promise<string> {
   const { theme } = moment.facts;
   if (theme !== "other") {
     const same = moments.filter((m) => m.facts.theme === theme && m.id !== moment.id);
-    if (same.length >= 2) {
+    // Fewer than five is a coincidence rather than a habit.
+    if (same.length >= 5) {
       out.push(`SAME KIND OF MISTAKE: "${THEMES[theme]}" (nothing narrower than that) came up in ${same.length} other moments of ${games.length} games, for example: ${same.slice(0, 4).map((m) => `${m.facts.played} where ${m.facts.better[0].moves[0]} was better${m.facts.opening ? ` (${m.facts.opening})` : ""}`).join("; ")}.`);
     }
   }
@@ -237,9 +259,10 @@ async function write(moment: Moment, game: Game): Promise<Explanation> {
   const facts = deepen(moment.facts, study);
   const happened = reality(moment.facts, game.pgn);
   const prompt = [describeFacts(facts, playerOf(game)), describeStudy(facts, study, happened), secondChance(moment.facts, game, happened), about, EXPLAIN_TASK].filter(Boolean).join("\n\n");
-  const explanation = await askChecked("explain", prompt, EXPLAIN_SCHEMA, Draft, (draft) => {
+  const explanation = await askChecked<z.infer<typeof Draft>, Explanation>("explain", prompt, EXPLAIN_SCHEMA, Draft, async (draft) => {
     const r = checkDraft(draft, facts, study, happened);
-    return "explanation" in r ? { ok: r.explanation } : r;
+    const errors = [...("errors" in r ? r.errors : []), ...(await checkAnswer(draft.question, draft.answer, facts))];
+    return "explanation" in r && !errors.length ? { ok: r.explanation } : { errors };
   });
   await saveExplanation(moment.id, explanation);
   return explanation;
@@ -272,14 +295,15 @@ const isStrategic = (t: Theme | "other" | undefined): boolean => Boolean(t && t 
 export async function portray(playerId: string): Promise<Portrait> {
   const [player, games, moments] = await Promise.all([getPlayer(playerId), listGames(playerId), playerMoments(playerId)]);
   if (!player) throw new TutorError("That player does not exist any more. Reload the page.");
-  const facts = styleFacts(styleOf(games), true);
+  const style = styleOf(games);
+  const facts = styleFacts(style, true);
   const report = buildReport(games, moments);
   if (!facts.length || report.patterns.length < 2) throw new TutorError("There are too few games to describe how you play. Add more games first.");
   const byId = new Map(moments.map((m) => [m.id, m]));
   const gameOf = new Map(games.map((g) => [g.id, g]));
-  // Mostly habits of judgement: two moments of each, so that the coach sees what repeats. Simple tactics get one line each.
+  // Habits of judgement, two moments of each, so that the coach sees what repeats. Tactics fill in only when there are too few of those.
   const deep = report.patterns.filter((p) => isStrategic(p.theme));
-  const picks = [...deep.slice(0, 4).flatMap((p) => p.examples.slice(0, 2)), ...report.patterns.filter((p) => !isStrategic(p.theme)).slice(0, deep.length >= 3 ? 1 : 4).map((p) => p.examples[0])].map((id) => byId.get(id)!);
+  const picks = [...deep.slice(0, 4).flatMap((p) => p.examples.slice(0, 2)), ...report.patterns.filter((p) => !isStrategic(p.theme)).slice(0, deep.length >= 3 ? 0 : 4).map((p) => p.examples[0])].map((id) => byId.get(id)!);
   const table = report.patterns.map((p) => `- ${THEMES[p.theme]}: ${p.count} times in ${p.games} games, cost about ${p.cost.toFixed(1)} points${isStrategic(p.theme) ? " (judgement)" : " (tactics)"}`).join("\n");
   const shown = picks.map((m, i) => `MOMENT ${i + 1} (${THEMES[m.facts.theme as Theme]})\n${describeFacts(m.facts, playerOf(gameOf.get(m.gameId)!))}\nWHAT HAPPENED NEXT in the real game: ${reality(m.facts, gameOf.get(m.gameId)!.pgn).join(" ") || "unknown"}.`).join("\n\n");
   const prompt = `HOW THIS PLAYER PLAYS, counted over their games:\n${facts.map((f) => `- ${f}`).join("\n")}\n\nKINDS OF MISTAKES in ${report.games} games, most costly first:\n${table}\n${report.leads.had >= 3 ? `Clearly winning at some point in ${report.leads.had} games, not won in ${report.leads.slipped}.\n` : ""}\n${shown}\n\n${PORTRAIT_TASK}`;
@@ -289,8 +313,11 @@ export async function portray(playerId: string): Promise<Portrait> {
     const errors = [...all.flatMap((t) => checkText(t, fens, { maxMoves: 1 })), ...(all.some((t) => /\bmoments? \d/i.test(t)) ? ["Do not write moment numbers in the text."] : []), ...tooLong(r, [["style", 60], ["strength", 35], ["weakness", 60]]),
       ...r.priorities.flatMap((p) => tooLong(p, [["title", 8], ["why", 45], ["how", 55]]))];
     if (r.priorities.some((p) => /\b[a-h][1-8]\b/.test(p.title))) errors.push("A priority title must fit many games, so it must not name a square.");
+    if (r.priorities.some((p) => /\b[a-h][1-8]\b/.test(p.how))) errors.push("The how of a priority must work in many games, so it must not name squares or moves. Name the kind of position instead.");
+    if (new Set(r.priorities.map((p) => picks[p.moment - 1]?.facts.theme)).size < Math.min(3, report.patterns.length)) errors.push("Each priority must be about a different kind of mistake.");
+    errors.push(...checkCastling(all.join("\n"), style.castles));
     const judged = r.priorities.filter((p) => isStrategic(picks[p.moment - 1]?.facts.theme)).length;
-    if (judged < Math.min(2, deep.length)) errors.push("At least two priorities must be about a kind of mistake marked (judgement).");
+    if (judged < Math.min(3, deep.length)) errors.push(`At least ${Math.min(3, deep.length)} of the priorities must be about a kind of mistake marked (judgement).`);
     if (r.priorities.some((p) => !picks[p.moment - 1])) errors.push(`moment must be a number from 1 to ${picks.length}.`);
     return errors.length ? { errors } : { ok: { ...r, priorities: r.priorities.map((p) => ({ ...p, moment: picks[p.moment - 1].id })), games: report.games } };
   });

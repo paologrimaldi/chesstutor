@@ -11,6 +11,7 @@ Where the truth comes from
 - Say that a side is up or down material only when a "Material change" line or your own count of the listed pieces shows it.
 - Match your tone to the size of the mistake given in the message. Say once how much it cost: call a small slip a small slip, and say so plainly when the move turned the game.
 - Before you say that a move opens a line, or that a piece starts to attack or guard something, check the "Under attack" lists: it may do so already. If a reason is not in the facts, leave it out. A confident wrong reason is the worst thing you can give a student.
+- When you say why one move is better than another, give a reason that the other move does not share. Say that a piece is won or lost only when a line you were given shows it happen; until then it is "attacked". Warn about an opponent's move only when a line shows it working.
 - If the facts do not explain why something is bad, say what is certain and stop there.
 
 Depth
@@ -101,6 +102,7 @@ export const EXPLAIN_TASK = `Explain this moment. First the short story of the m
   - line, moves and the marks: the picture for this point, by the same rules as frames. moves may go up to 14. Show a plan with routes from where the pieces stand to where they belong. Show a structure with focus.
 - rule: one sentence of at most 20 words to take to other games with this kind of position. It must name the kind of position it applies to, and tell the student what to do. Write it like something a coach says out loud across the board: everyday words, one thought. No notation and no square names.
 - question: one question that makes the student use the idea, not repeat it. Before you send it, look for a second fair answer; if there is one, ask something else. It must have one definite answer that the facts support and that the student can point to on the board.
+- answer: how the question is answered, for the checker only. If the answer is a move or a capture, moves is the full path from the position before the played move, ending with that move, and kind is "good_move" when the student should play it or "bad_move" when the point is that it fails. Otherwise moves is empty and kind is "not_a_move". Stockfish tests the move, so never ask what a piece "can capture" when capturing would be a mistake.
 
 ${MARKS}`;
 
@@ -125,11 +127,11 @@ Do not use move notation. Do not mention moments by number. Advice that would fi
 export const PORTRAIT_TASK = `Write the coach's report on this student. You have the facts about how they play, the kinds of mistakes they make with what each cost, and some of the most telling moments. Fields:
 - style: how this student plays, at most 60 words. What they do when the position gives them a choice: which pieces they swap, which pawns they push, what they leave unsettled. Take it from the moments. Use at most two numbers, and only where they explain something.
 - strength: what already works and should be kept, at most 35 words, supported by a fact in the message. If nothing stands out, say what costs them least.
-- weakness: what costs this student most beyond simple tactics, at most 60 words. Name the pieces, pawns or decisions involved. Connect kinds of mistake only when the same cause is plain in the moments; otherwise describe the clearest one.
-- priorities: exactly three things to work on, most valuable first. Each is a habit of judgement or a plan that will come up in many of their games, not the lesson of one position. The student knows basic tactics: at most one priority may be about tactics, and then about the decision that lets them happen. Fields of each:
+- weakness: what costs this student most beyond simple tactics, at most 60 words. Name the pieces, pawns or decisions involved. Connect kinds of mistake only when the same cause is plain in the moments; otherwise describe the clearest one. Two moments are examples, not proof: the counts say how often something happens.
+- priorities: exactly three things to work on, most valuable first. Each is a habit of judgement or a plan that will come up in many of their games, not the lesson of one position. The student knows basic tactics: choose kinds marked (judgement), a different one for each priority, and turn to tactics only when there are fewer than three of those. Fields of each:
   - title: at most 8 words, telling them what to do in any game. No square names.
   - why: at most 45 words. What goes wrong now, and what the moments of that kind share.
-  - how: at most 55 words. The plan or way of thinking to use instead, concrete enough to try in the next game, and suited to how they like to play.
+  - how: at most 55 words, with no square names and no moves. The plan or way of thinking to use instead, for every position of this kind, concrete enough to try in the next game, and suited to how they like to play.
   - moment: the number of the moment above that shows it best. A count you quote in this priority must be the count for the kind of mistake that moment is filed under.
 Never write moment numbers in the text; the student does not see them.
-At most one move in notation per field. Speak only about what the message shows, and say when a number comes from few games. Advice that would fit any player is useless here.`;
+The moves after each played move are analysis unless "WHAT HAPPENED NEXT" lists them, so say what could follow. At most one move in notation per field. Speak only about what the message shows, and say when a number comes from few games. Advice that would fit any player is useless here.`;
