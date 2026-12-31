@@ -170,7 +170,7 @@ progress { width: 100%; accent-color: var(--brass); }
 .switch button { background: none; box-shadow: none; text-shadow: none; color: var(--muted); padding: .4rem 1rem; }
 .switch button[aria-pressed="true"] { color: #fff; background: var(--glass-3); box-shadow: var(--rim), 0 4px 10px -4px #000; }
 .fields { display: grid; gap: 1rem; margin-bottom: 1rem; }
-.accounts { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: 1rem; }
+.accounts { list-style: none; margin: 0 0 2.2rem; padding: 0; display: grid; gap: 1rem; }
 .accounts li { border-radius: 24px; padding: 1.3rem; }
 .accounts form { display: grid; gap: .8rem; justify-items: start; }
 .accounts label { width: 100%; }
@@ -234,6 +234,7 @@ progress { width: 100%; accent-color: var(--brass); }
   .accounts { grid-template-columns: 1fr 1fr; }
   .accounts .file { grid-column: 1 / -1; }
   .file form { grid-template-columns: 1fr 1fr auto; align-items: end; }
+  .file form input { height: 2.9rem; }
 }
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 15.5rem 1fr; }
